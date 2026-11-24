@@ -23,7 +23,6 @@ type BubbleCanvasProps = {
   onOpen: (task: Task, mode: "view" | "edit") => void;
   onMove: (taskId: string, position: BubblePosition) => void;
   onCommit: (taskId: string, position: BubblePosition) => void;
-  onMenu: (task: Task, point: { x: number; y: number }) => void;
 };
 
 const MIN_ZOOM = 0.4;
@@ -54,7 +53,6 @@ export function BubbleCanvas({
   onOpen,
   onMove,
   onCommit,
-  onMenu,
 }: BubbleCanvasProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<PanState | null>(null);
@@ -200,7 +198,6 @@ export function BubbleCanvas({
               onOpen={(mode) => onOpen(task, mode)}
               onMove={(next) => onMove(task.id, next)}
               onCommit={(next) => onCommit(task.id, next)}
-              onMenu={(point) => onMenu(task, point)}
             />
           );
         })}

@@ -24,7 +24,6 @@ type TaskBubbleProps = {
   onOpen: (mode: "view" | "edit") => void;
   onMove: (position: BubblePosition) => void;
   onCommit: (position: BubblePosition) => void;
-  onMenu: (point: { x: number; y: number }) => void;
 };
 
 type DragState = {
@@ -34,8 +33,6 @@ type DragState = {
   origin: BubblePosition;
   last: BubblePosition;
   moved: boolean;
-  longPress: number | null;
-  suppressOpen: boolean;
 };
 
 const STATUS_CLASS: Record<TaskStatus, string | undefined> = {
@@ -46,7 +43,6 @@ const STATUS_CLASS: Record<TaskStatus, string | undefined> = {
   canceled: styles.canceled,
 };
 
-const LONG_PRESS_MS = 500;
 const DRAG_THRESHOLD = 4;
 const KEYBOARD_STEP = 10;
 const KEYBOARD_STEP_LARGE = 50;
@@ -65,7 +61,6 @@ export function TaskBubble({
   onOpen,
   onMove,
   onCommit,
-  onMenu,
 }: TaskBubbleProps) {
   const dragRef = useRef<DragState | null>(null);
   const diameter = bubbleDiameter(task.estimate_minutes);
@@ -102,9 +97,6 @@ export function TaskBubble({
     if (!drag) {
       return;
     }
-    if (drag.longPress !== null) {
-      window.clearTimeout(drag.longPress);
-    }
     dragRef.current = null;
     if (commit && drag.moved) {
       onCommit(drag.last);
@@ -123,15 +115,6 @@ export function TaskBubble({
       origin: position,
       last: position,
       moved: false,
-      suppressOpen: false,
-      longPress: window.setTimeout(() => {
-        const drag = dragRef.current;
-        if (!drag) {
-          return;
-        }
-        drag.suppressOpen = true;
-        onMenu({ x: event.clientX, y: event.clientY });
-      }, LONG_PRESS_MS),
     };
   };
 
@@ -144,10 +127,6 @@ export function TaskBubble({
     const dy = (event.clientY - drag.startY) / zoom;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
       return;
-    }
-    if (!drag.moved && drag.longPress !== null) {
-      window.clearTimeout(drag.longPress);
-      drag.longPress = null;
     }
     drag.moved = true;
     drag.last = { x: drag.origin.x + dx, y: drag.origin.y + dy };
@@ -163,9 +142,8 @@ export function TaskBubble({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     const wasDragged = drag.moved;
-    const suppressed = drag.suppressOpen;
     endDrag(true);
-    if (!wasDragged && !suppressed) {
+    if (!wasDragged) {
       onOpen("view");
     }
   };
@@ -177,18 +155,6 @@ export function TaskBubble({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "F10" && event.shiftKey) {
-      event.preventDefault();
-      const rect = event.currentTarget.getBoundingClientRect();
-      onMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-      return;
-    }
-    if (event.key === "ContextMenu") {
-      event.preventDefault();
-      const rect = event.currentTarget.getBoundingClientRect();
-      onMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-      return;
-    }
     // Arrow keys nudge a focused bubble; Shift makes the step larger (ADR 0003 item 1).
     if (event.key.startsWith("Arrow") && !event.altKey && !event.ctrlKey && !event.metaKey) {
       const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP;
@@ -240,10 +206,6 @@ export function TaskBubble({
           }
         }}
         onKeyDown={handleKeyDown}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          onMenu({ x: event.clientX, y: event.clientY });
-        }}
       >
         {task.category ? (
           <span className={styles.categoryIcon} aria-hidden="true">

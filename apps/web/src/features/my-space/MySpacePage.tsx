@@ -5,20 +5,12 @@ import type { Task, TaskStatus } from "../../shared/api/types";
 import { QuickAdd } from "../tasks/QuickAdd";
 import { TaskList } from "../tasks/TaskList";
 import { TaskPanel, type PanelIntent } from "../tasks/TaskPanel";
-import { isStaleVersion } from "../tasks/taskApi";
-import {
-  ACTION_ANNOUNCEMENTS,
-  STATUS_FILTERS,
-  STATUS_LABELS,
-  isActiveStatus,
-  type TaskAction,
-} from "../tasks/taskPresentation";
-import { useLifecycleAction, useSettingsQuery, useTasksQuery } from "../tasks/useTasks";
+import { STATUS_FILTERS, STATUS_LABELS, isActiveStatus } from "../tasks/taskPresentation";
+import { useSettingsQuery, useTasksQuery } from "../tasks/useTasks";
 
 import { BubbleCanvas } from "./BubbleCanvas";
 import { computeLayout } from "./layout";
 import { createPositionStore, type BubblePosition } from "./positionStore";
-import { TaskContextMenu } from "./TaskContextMenu";
 import { useMediaQuery } from "./useMediaQuery";
 
 import styles from "./MySpacePage.module.css";
@@ -56,7 +48,6 @@ function syncTaskParam(taskId: string | null): void {
 export function MySpacePage() {
   const tasksQuery = useTasksQuery();
   const settingsQuery = useSettingsQuery();
-  const lifecycle = useLifecycleAction();
   const timeZone = settingsQuery.data?.timezone ?? "UTC";
   const items = tasksQuery.data;
 
@@ -68,13 +59,11 @@ export function MySpacePage() {
   const [layoutSeed, setLayoutSeed] = useState(DEFAULT_LAYOUT_SEED);
   const [persistenceLost, setPersistenceLost] = useState(() => !store.persistent);
   const [announcement, setAnnouncement] = useState("");
-  const [staleAction, setStaleAction] = useState(false);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [viewChoice, setViewChoice] = useState<"space" | "list" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => readTaskParam());
   const [panelMode, setPanelMode] = useState<"view" | "edit">("view");
   const [panelIntent, setPanelIntent] = useState<PanelIntent>("none");
-  const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const isNarrow = useMediaQuery("(max-width: 639px)");
   // The list is the default below 640 px, but the toggle stays available (ADR 0003 item 13).
@@ -184,30 +173,6 @@ export function MySpacePage() {
     announce("Positions reset and the space organized");
   };
 
-  const handleMenuAction = (task: Task, action: TaskAction) => {
-    setMenu(null);
-    if (action === "edit") {
-      openTask(task, "edit");
-      return;
-    }
-    if (action === "cancel" || action === "delete") {
-      openTask(task, "view", action);
-      return;
-    }
-    lifecycle.mutate(
-      { id: task.id, action, version: task.version },
-      {
-        onSuccess: () => announce(ACTION_ANNOUNCEMENTS[action] ?? "Task updated"),
-        onError: (error) => {
-          if (isStaleVersion(error)) {
-            setStaleAction(true);
-          }
-          announce(error.message);
-        },
-      },
-    );
-  };
-
   const queryError = tasksQuery.error;
 
   return (
@@ -271,7 +236,7 @@ export function MySpacePage() {
           )}
           <p className={styles.hint}>
             {effectiveView === "space"
-              ? "Drag the background or use arrow keys to pan. Focus a bubble and use arrow keys to move it; Shift moves 50 px. Right click or Shift+F10 for actions."
+              ? "Drag the background or use arrow keys to pan. Focus a bubble and use arrow keys to move it; Shift moves 50 px."
               : "Open a task to view details, edit it, or change its status."}
           </p>
         </div>
@@ -286,20 +251,6 @@ export function MySpacePage() {
           <div className={styles.errorBanner} role="alert">
             <p>{queryError.message}</p>
             <Button onClick={() => void tasksQuery.refetch()}>Retry</Button>
-          </div>
-        ) : null}
-
-        {staleAction ? (
-          <div className={styles.errorBanner} role="alert">
-            <p>This task changed elsewhere</p>
-            <Button
-              onClick={() => {
-                setStaleAction(false);
-                void tasksQuery.refetch();
-              }}
-            >
-              Reload
-            </Button>
           </div>
         ) : null}
 
@@ -340,7 +291,6 @@ export function MySpacePage() {
             onOpen={(task, mode) => openTask(task, mode)}
             onMove={moveBubble}
             onCommit={commitBubble}
-            onMenu={(task, point) => setMenu({ task, x: point.x, y: point.y })}
           />
         )}
       </section>
@@ -355,15 +305,6 @@ export function MySpacePage() {
           onClose={closePanel}
           onReload={() => void tasksQuery.refetch()}
           onAnnounce={announce}
-        />
-      ) : null}
-
-      {menu ? (
-        <TaskContextMenu
-          task={menu.task}
-          point={{ x: menu.x, y: menu.y }}
-          onAction={(action) => handleMenuAction(menu.task, action)}
-          onClose={() => setMenu(null)}
         />
       ) : null}
 
