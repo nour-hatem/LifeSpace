@@ -189,6 +189,19 @@ export function formatDeadline(deadline: TaskDeadline | null, timeZone: string):
   }
 }
 
+/** Formats one instant in the saved time zone (ADR 0003 item 16). */
+export function formatInstant(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone,
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
 /** Value for a date input from a deadline. */
 export function deadlineInputValue(deadline: TaskDeadline | null): string {
   return deadline ? deadline.value.slice(0, 10) : "";

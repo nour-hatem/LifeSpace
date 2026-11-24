@@ -1,28 +1,35 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "../../shared/api/client";
-import type { Task, TaskCategory, TaskPriority } from "../../shared/api/types";
-import { Button, Chip, IconButton } from "../../design-system";
+import type {
+  Task,
+  TaskCategory,
+  TaskDeadline,
+  TaskPatch,
+  TaskPriority,
+} from "../../shared/api/types";
+import { Button, Chip, IconButton, Skeleton } from "../../design-system";
 
 import {
   ACTION_ANNOUNCEMENTS,
   ACTION_LABELS,
-  CATEGORY_LABELS,
   CATEGORY_ACCENTS,
   CATEGORY_ICONS,
+  CATEGORY_LABELS,
   PRIORITY_LABELS,
   PRIORITY_TONES,
   STATUS_LABELS,
   STATUS_TONES,
   type TaskAction,
-  dateDeadline,
-  deadlineInputValue,
   formatDeadline,
   formatEstimate,
+  formatInstant,
+  isoToWallTime,
   legalActions,
+  wallTimeToIso,
 } from "./taskPresentation";
 import { isStaleVersion } from "./taskApi";
-import { useDeleteTask, useLifecycleAction, useUpdateTask } from "./useTasks";
+import { useDeleteTask, useLifecycleAction, useTaskHistoryQuery, useUpdateTask } from "./useTasks";
 
 import styles from "./TaskPanel.module.css";
 
@@ -39,13 +46,17 @@ type TaskPanelProps = {
   onAnnounce: (message: string) => void;
 };
 
+type DeadlineKind = "date" | "datetime";
+
 type Draft = {
   title: string;
   description: string;
   category: TaskCategory | "";
   priority: TaskPriority | "";
   estimate: string;
-  deadline: string;
+  deadlineKind: DeadlineKind;
+  deadlineDate: string;
+  deadlineTime: string;
 };
 
 const TITLE_LIMIT = 500;
@@ -56,21 +67,36 @@ const ESTIMATE_LIMIT = 2_147_483_647;
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as TaskCategory[];
 const PRIORITIES = Object.keys(PRIORITY_LABELS) as TaskPriority[];
 
-function draftFrom(task: Task): Draft {
+function draftFrom(task: Task, timeZone: string): Draft {
   return {
     title: task.title,
     description: task.description ?? "",
     category: task.category ?? "",
     priority: task.priority ?? "",
     estimate: task.estimate_minutes === null ? "" : String(task.estimate_minutes),
-    deadline: deadlineInputValue(task.deadline),
+    deadlineKind: task.deadline?.kind === "datetime" ? "datetime" : "date",
+    deadlineDate: task.deadline ? task.deadline.value.slice(0, 10) : "",
+    deadlineTime:
+      task.deadline?.kind === "datetime" ? isoToWallTime(task.deadline.value, timeZone) : "",
   };
 }
 
+function parsedEstimate(raw: string): number | null {
+  if (raw.trim() === "") {
+    return null;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) {
+    return null;
+  }
+  return Math.min(ESTIMATE_LIMIT, Math.round(value));
+}
+
 /**
- * Contextual task panel: details, edit form, lifecycle actions, cancel reason,
- * delete confirmation, stale version handling, and server field messages
- * (ADR 0003 items 10, 12, and 14). Escape closes it.
+ * Contextual task panel: details, scheduled interval, first history page, edit
+ * form that patches only changed fields, lifecycle actions, native cancel and
+ * delete dialogs, stale version handling, and server field messages (ADR 0003
+ * items 10, 12, 14, and 16).
  */
 export function TaskPanel({
   task,
@@ -83,9 +109,11 @@ export function TaskPanel({
 }: TaskPanelProps) {
   const titleId = useId();
   const formId = useId();
+  const historyId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<"view" | "edit">(initialMode);
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(task));
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(task, timeZone));
   const [confirm, setConfirm] = useState<PanelIntent>(initialIntent);
   const [cancelReason, setCancelReason] = useState("");
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -93,17 +121,40 @@ export function TaskPanel({
   const updateTask = useUpdateTask();
   const lifecycle = useLifecycleAction();
   const deleteTask = useDeleteTask();
+  const history = useTaskHistoryQuery(task.id);
 
   useEffect(() => {
     panelRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      // The native dialog owns Escape while it is open; otherwise close the panel.
+      if (event.key === "Escape" && !dialogRef.current?.open) {
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    if (confirm === "none") {
+      if (dialog.open) {
+        dialog.close();
+      }
+      return;
+    }
+    if (dialog.open) {
+      return;
+    }
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }, [confirm]);
 
   const updateError = updateTask.error;
   const stale = isStaleVersion(updateError);
@@ -115,11 +166,19 @@ export function TaskPanel({
     updateApiError?.field === field ? updateApiError.detail : null;
 
   const openEdit = () => {
-    setDraft(draftFrom(task));
+    setDraft(draftFrom(task, timeZone));
     setTitleError(null);
     updateTask.reset();
     setConfirm("none");
     setMode("edit");
+  };
+
+  const nextDeadline = (): TaskDeadline | null => {
+    if (draft.deadlineKind === "date") {
+      return draft.deadlineDate ? { kind: "date", value: draft.deadlineDate } : null;
+    }
+    const iso = wallTimeToIso(draft.deadlineTime, timeZone);
+    return iso ? { kind: "datetime", value: iso } : null;
   };
 
   const save = () => {
@@ -129,28 +188,48 @@ export function TaskPanel({
       return;
     }
     setTitleError(null);
-    const estimateValue = draft.estimate.trim() === "" ? null : Number(draft.estimate);
+
+    const description = draft.description.trim() === "" ? null : draft.description.trim();
+    const category = draft.category || null;
+    const priority = draft.priority || null;
+    const estimate = parsedEstimate(draft.estimate);
+    const deadline = nextDeadline();
+
+    // Only changed fields are sent; null clears a value (ADR 0003 item 12).
+    const patch: TaskPatch = { version: task.version };
+    if (trimmed !== task.title) {
+      patch.title = trimmed;
+    }
+    if (description !== task.description) {
+      patch.description = description;
+    }
+    if (category !== task.category) {
+      patch.category = category;
+    }
+    if (priority !== task.priority) {
+      patch.priority = priority;
+    }
+    if (estimate !== task.estimate_minutes) {
+      patch.estimate_minutes = estimate;
+    }
+    if (JSON.stringify(deadline) !== JSON.stringify(task.deadline)) {
+      patch.deadline = deadline;
+    }
+
+    if (Object.keys(patch).length === 1) {
+      setMode("view");
+      onAnnounce("No changes to save");
+      return;
+    }
+
     updateTask.mutate(
-      {
-        id: task.id,
-        patch: {
-          version: task.version,
-          title: trimmed,
-          description: draft.description.trim() === "" ? null : draft.description.trim(),
-          category: draft.category || null,
-          priority: draft.priority || null,
-          estimate_minutes:
-            estimateValue !== null && Number.isFinite(estimateValue) && estimateValue > 0
-              ? Math.min(ESTIMATE_LIMIT, Math.round(estimateValue))
-              : null,
-          deadline: dateDeadline(draft.deadline),
-        },
-      },
+      { id: task.id, patch },
       {
         onSuccess: () => {
           setMode("view");
           onAnnounce("Task saved");
         },
+        onError: (error) => onAnnounce(error.message),
       },
     );
   };
@@ -166,7 +245,10 @@ export function TaskPanel({
     }
     lifecycle.mutate(
       { id: task.id, action, version: task.version },
-      { onSuccess: () => onAnnounce(ACTION_ANNOUNCEMENTS[action] ?? "Task updated") },
+      {
+        onSuccess: () => onAnnounce(ACTION_ANNOUNCEMENTS[action] ?? "Task updated"),
+        onError: (error) => onAnnounce(error.message),
+      },
     );
   };
 
@@ -179,6 +261,7 @@ export function TaskPanel({
           setCancelReason("");
           onAnnounce("Task canceled");
         },
+        onError: (error) => onAnnounce(error.message),
       },
     );
   };
@@ -188,14 +271,19 @@ export function TaskPanel({
       { id: task.id, version: task.version },
       {
         onSuccess: () => {
+          setConfirm("none");
           onAnnounce("Task deleted");
           onClose();
         },
+        onError: (error) => onAnnounce(error.message),
       },
     );
   };
 
   const deadline = formatDeadline(task.deadline, timeZone);
+  const scheduled = task.scheduled
+    ? `${formatInstant(task.scheduled.start, timeZone)} – ${formatInstant(task.scheduled.end, timeZone)}`
+    : "Not scheduled";
   const actions = legalActions(task.status);
   const busy = lifecycle.isPending || deleteTask.isPending;
 
@@ -262,6 +350,10 @@ export function TaskPanel({
                 <dd>{deadline ?? "No deadline"}</dd>
               </div>
               <div>
+                <dt>Scheduled</dt>
+                <dd>{scheduled}</dd>
+              </div>
+              <div>
                 <dt>Estimate</dt>
                 <dd>{formatEstimate(task.estimate_minutes)}</dd>
               </div>
@@ -296,7 +388,7 @@ export function TaskPanel({
             ) : null}
 
             {task.cancellation_reason ? (
-              <p className={styles.note}>
+              <p className={styles.note} dir="auto">
                 <strong>Cancellation reason:</strong> {task.cancellation_reason}
               </p>
             ) : null}
@@ -313,13 +405,7 @@ export function TaskPanel({
                 .map((action) => (
                   <Button
                     key={action}
-                    variant={
-                      action === "start" || action === "complete"
-                        ? "primary"
-                        : action === "edit"
-                          ? "secondary"
-                          : "secondary"
-                    }
+                    variant={action === "start" || action === "complete" ? "primary" : "secondary"}
                     disabled={busy}
                     onClick={() => runAction(action)}
                   >
@@ -327,76 +413,50 @@ export function TaskPanel({
                   </Button>
                 ))}
               {actions.includes("cancel") ? (
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  aria-expanded={confirm === "cancel"}
-                  onClick={() => setConfirm(confirm === "cancel" ? "none" : "cancel")}
-                >
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirm("cancel")}>
                   {ACTION_LABELS.cancel}
                 </Button>
               ) : null}
               {actions.includes("delete") ? (
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  aria-expanded={confirm === "delete"}
-                  onClick={() => setConfirm(confirm === "delete" ? "none" : "delete")}
-                >
+                <Button variant="danger" disabled={busy} onClick={() => setConfirm("delete")}>
                   {ACTION_LABELS.delete}
                 </Button>
               ) : null}
             </div>
 
-            {confirm === "cancel" ? (
-              <div className={styles.confirm}>
-                <h3>Cancel this task?</h3>
-                <label className={styles.label} htmlFor={`${formId}-reason`}>
-                  Reason (optional, at most {REASON_LIMIT.toLocaleString()} characters)
-                </label>
-                <textarea
-                  id={`${formId}-reason`}
-                  className={styles.textarea}
-                  rows={3}
-                  maxLength={REASON_LIMIT}
-                  value={cancelReason}
-                  onChange={(event) => setCancelReason(event.target.value)}
-                />
-                {lifecycleError ? (
-                  <p className={styles.error} role="alert">
-                    {lifecycleError.message}
-                  </p>
-                ) : null}
-                <div className={styles.confirmActions}>
-                  <Button variant="danger" loading={lifecycle.isPending} onClick={confirmCancel}>
-                    Cancel task
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirm("none")}>
-                    Keep task
+            <section className={styles.history} aria-labelledby={historyId}>
+              <h3 id={historyId}>History</h3>
+              {history.isPending ? (
+                <Skeleton height={20} />
+              ) : history.error ? (
+                <div className={styles.historyError} role="alert">
+                  <p>{history.error.message}</p>
+                  <Button variant="secondary" onClick={() => void history.refetch()}>
+                    Retry
                   </Button>
                 </div>
-              </div>
-            ) : null}
-
-            {confirm === "delete" ? (
-              <div className={styles.confirm}>
-                <h3>Delete this task?</h3>
-                <p>This removes the task from every view. It cannot be undone.</p>
-                {deleteError ? (
-                  <p className={styles.error} role="alert">
-                    {deleteError.message}
-                  </p>
-                ) : null}
-                <div className={styles.confirmActions}>
-                  <Button variant="danger" loading={deleteTask.isPending} onClick={confirmDelete}>
-                    Delete
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirm("none")}>
-                    Keep task
-                  </Button>
-                </div>
-              </div>
-            ) : null}
+              ) : history.data && history.data.items.length > 0 ? (
+                <ol className={styles.historyList}>
+                  {history.data.items.map((event) => (
+                    <li key={event.id} className={styles.historyItem}>
+                      <span className={styles.historyChange}>
+                        {STATUS_LABELS[event.from_status]} → {STATUS_LABELS[event.to_status]}
+                      </span>
+                      <time dateTime={event.occurred_at}>
+                        {formatInstant(event.occurred_at, timeZone)}
+                      </time>
+                      {event.reason ? (
+                        <span className={styles.historyReason} dir="auto">
+                          {event.reason}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className={styles.note}>No history yet.</p>
+              )}
+            </section>
           </div>
         ) : (
           <form
@@ -509,9 +569,7 @@ export function TaskPanel({
                   value={draft.estimate}
                   onChange={(event) => setDraft({ ...draft, estimate: event.target.value })}
                 />
-                <span className={styles.hint}>
-                  Up to {ESTIMATE_LIMIT.toLocaleString()} minutes.
-                </span>
+                <span className={styles.hint}>Whole minutes, at least 1.</span>
                 {fieldError("estimate_minutes") ? (
                   <p className={styles.error} role="alert">
                     {fieldError("estimate_minutes")}
@@ -520,17 +578,51 @@ export function TaskPanel({
               </div>
 
               <div className={styles.field}>
-                <label htmlFor={`${formId}-deadline`}>Deadline</label>
-                <input
-                  id={`${formId}-deadline`}
+                <label htmlFor={`${formId}-deadline-kind`}>Deadline type</label>
+                <select
+                  id={`${formId}-deadline-kind`}
                   className={styles.input}
-                  type="date"
-                  min="1970-01-01"
-                  max="2999-12-31"
-                  value={draft.deadline}
-                  onChange={(event) => setDraft({ ...draft, deadline: event.target.value })}
-                />
-                <span className={styles.hint}>Clear the field to remove the deadline.</span>
+                  value={draft.deadlineKind}
+                  onChange={(event) =>
+                    setDraft({ ...draft, deadlineKind: event.target.value as DeadlineKind })
+                  }
+                >
+                  <option value="date">Date</option>
+                  <option value="datetime">Date and time</option>
+                </select>
+              </div>
+
+              <div className={styles.field}>
+                {draft.deadlineKind === "date" ? (
+                  <>
+                    <label htmlFor={`${formId}-deadline-date`}>Deadline date</label>
+                    <input
+                      id={`${formId}-deadline-date`}
+                      className={styles.input}
+                      type="date"
+                      min="1970-01-01"
+                      max="2999-12-31"
+                      value={draft.deadlineDate}
+                      onChange={(event) => setDraft({ ...draft, deadlineDate: event.target.value })}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor={`${formId}-deadline-time`}>
+                      Deadline date and time ({timeZone})
+                    </label>
+                    <input
+                      id={`${formId}-deadline-time`}
+                      className={styles.input}
+                      type="datetime-local"
+                      min="1970-01-01T00:00"
+                      max="2999-12-31T23:59"
+                      value={draft.deadlineTime}
+                      onChange={(event) => setDraft({ ...draft, deadlineTime: event.target.value })}
+                    />
+                  </>
+                )}
+                <span className={styles.hint}>Clear the date to remove the deadline.</span>
                 {fieldError("deadline") ? (
                   <p className={styles.error} role="alert">
                     {fieldError("deadline")}
@@ -563,6 +655,65 @@ export function TaskPanel({
             </div>
           </form>
         )}
+
+        <dialog
+          ref={dialogRef}
+          className={styles.dialog}
+          aria-labelledby={`${formId}-dialog-title`}
+          onClose={() => setConfirm("none")}
+          onCancel={() => setConfirm("none")}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {confirm === "cancel" ? (
+            <>
+              <h3 id={`${formId}-dialog-title`}>Cancel this task?</h3>
+              <label className={styles.label} htmlFor={`${formId}-reason`}>
+                Reason (optional, at most {REASON_LIMIT.toLocaleString()} characters)
+              </label>
+              <textarea
+                id={`${formId}-reason`}
+                className={styles.textarea}
+                rows={3}
+                maxLength={REASON_LIMIT}
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+                dir="auto"
+              />
+              {lifecycleError ? (
+                <p className={styles.error} role="alert">
+                  {lifecycleError.message}
+                </p>
+              ) : null}
+              <div className={styles.confirmActions}>
+                <Button variant="danger" loading={lifecycle.isPending} onClick={confirmCancel}>
+                  Cancel task
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirm("none")}>
+                  Keep task
+                </Button>
+              </div>
+            </>
+          ) : null}
+          {confirm === "delete" ? (
+            <>
+              <h3 id={`${formId}-dialog-title`}>Delete this task?</h3>
+              <p>This removes the task from every view. It cannot be undone.</p>
+              {deleteError ? (
+                <p className={styles.error} role="alert">
+                  {deleteError.message}
+                </p>
+              ) : null}
+              <div className={styles.confirmActions}>
+                <Button variant="danger" loading={deleteTask.isPending} onClick={confirmDelete}>
+                  Delete
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirm("none")}>
+                  Keep task
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </dialog>
       </section>
     </div>
   );

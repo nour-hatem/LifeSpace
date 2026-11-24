@@ -149,10 +149,17 @@ export function MySpacePage() {
   );
 
   const closePanel = useCallback(() => {
+    const closedId = selectedId;
     setSelectedId(null);
     setPanelIntent("none");
     syncTaskParam(null);
-  }, []);
+    if (closedId) {
+      // Return focus to the bubble that opened the panel (ADR 0003 item 14).
+      window.setTimeout(() => {
+        document.querySelector<HTMLButtonElement>(`button[data-task-id="${closedId}"]`)?.focus();
+      }, 0);
+    }
+  }, [selectedId]);
 
   const moveBubble = (taskId: string, position: BubblePosition) => {
     setDragPositions((previous) => ({ ...previous, [taskId]: position }));

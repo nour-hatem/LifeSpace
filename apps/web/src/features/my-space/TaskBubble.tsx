@@ -227,6 +227,7 @@ export function TaskBubble({
         style={bubbleStyle}
         aria-label={accessibleName}
         aria-current={selected ? "true" : undefined}
+        data-task-id={task.id}
         title={task.title}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
