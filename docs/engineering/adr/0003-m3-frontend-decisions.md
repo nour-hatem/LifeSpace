@@ -29,3 +29,10 @@ Out of scope: any backend or OpenAPI change, Time Flow and the AI Companion beyo
 16. **Time zone:** the settings time zone (ADR 0002 item 8) is editable in M3 through a searchable list of IANA zones. When the saved zone is UTC and the browser zone differs, a non blocking hint offers to switch.
 17. **Libraries:** react-router (library mode), openapi-fetch with the generated types, Radix primitives (dialog, dropdown menu, tooltip) only where needed, d3-force 3 for layout. Not added in M3: zustand, motion, react-hook-form, zod, MSW. UI state is local component state plus the URL. Every new package is installed only after checking its peer dependencies against React 19.3, TypeScript 6.0, and ESLint 9, pinned to an exact version, and never with overrides or forced installs. End to end tests use `@playwright/test` with the system browser (`channel: "chrome"`, or an `executablePath` for Chromium or Brave) and no browser download, and `@axe-core/playwright` for accessibility checks.
 18. **Generated API types** are used as is. The client never invents fields. Dates from the API are shown in the saved time zone.
+
+## Prototype addendum (owner approved speed trade-offs)
+- The selected task is kept in the URL with the History API instead of React Router (revisit when a second route needs real routing).
+- The API layer is a small typed fetch wrapper over the generated types instead of openapi-fetch.
+- Native elements (dialog, details, button, select) are used instead of Radix.
+- The context menu, Playwright, axe checks, and the performance audit move after the first owner review of the prototype.
+- Work is done on branch m3/prototype, which continues from main after the owner merged the design system on GitHub.
