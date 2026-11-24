@@ -60,12 +60,12 @@ export function MySpacePage() {
   const items = tasksQuery.data;
 
   const [store] = useState(createPositionStore);
-  const [loadedPositions, setLoadedPositions] = useState<Record<string, BubblePosition>>(() =>
+  const [savedPositions, setSavedPositions] = useState<Record<string, BubblePosition>>(() =>
     store.load(),
   );
   const [dragPositions, setDragPositions] = useState<Record<string, BubblePosition>>({});
   const [layoutSeed, setLayoutSeed] = useState(DEFAULT_LAYOUT_SEED);
-  const [persistenceLost, setPersistenceLost] = useState(false);
+  const [persistenceLost, setPersistenceLost] = useState(() => !store.persistent);
   const [announcement, setAnnouncement] = useState("");
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [viewChoice, setViewChoice] = useState<"space" | "list" | null>(null);
@@ -82,10 +82,27 @@ export function MySpacePage() {
     setAnnouncement(message);
   }, []);
 
+  // Prune saved entries for deleted tasks once the list arrives (ADR 0003 item 1).
   useEffect(() => {
-    const known = new Set((items ?? []).map((task) => task.id));
-    store.load(known);
+    if (!items) {
+      return;
+    }
+    store.load(new Set(items.map((task) => task.id)));
   }, [items, store]);
+
+  const loadedPositions = useMemo(() => {
+    if (!items) {
+      return savedPositions;
+    }
+    const known = new Set(items.map((task) => task.id));
+    const visible: Record<string, BubblePosition> = {};
+    for (const [taskId, position] of Object.entries(savedPositions)) {
+      if (known.has(taskId)) {
+        visible[taskId] = position;
+      }
+    }
+    return visible;
+  }, [savedPositions, items]);
 
   const computedPositions = useMemo(() => {
     const active = (items ?? []).filter((task) => isActiveStatus(task.status));
@@ -143,13 +160,15 @@ export function MySpacePage() {
 
   const commitBubble = (taskId: string, position: BubblePosition) => {
     setDragPositions((previous) => ({ ...previous, [taskId]: position }));
+    setSavedPositions((previous) => ({ ...previous, [taskId]: position }));
     store.save(taskId, position);
     setPersistenceLost(!store.persistent);
+    announce(`Position saved: ${Math.round(position.x)}, ${Math.round(position.y)}`);
   };
 
   const autoOrganize = () => {
     store.clear();
-    setLoadedPositions({});
+    setSavedPositions({});
     setDragPositions({});
     setLayoutSeed((value) => value + 1);
     setPersistenceLost(!store.persistent);
