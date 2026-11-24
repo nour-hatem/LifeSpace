@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { Button, IconButton, Skeleton } from "../../design-system";
+import { Button, IconButton, Skeleton, Surface } from "../../design-system";
 import { useSettingsQuery, useUpdateSettings } from "../tasks/useTasks";
 
 import styles from "./TimeZoneSettings.module.css";
@@ -10,28 +10,32 @@ type TimeZoneSettingsProps = {
 };
 
 function supportedZones(): string[] {
+  const zones = new Set<string>(["UTC"]);
   try {
     if (typeof Intl.supportedValuesOf === "function") {
-      return Intl.supportedValuesOf("timeZone");
+      for (const zone of Intl.supportedValuesOf("timeZone")) {
+        zones.add(zone);
+      }
     }
   } catch {
-    // Fall through to an empty list; the input still accepts a zone by hand.
+    // The filter still accepts a zone typed by hand.
   }
-  return [];
+  return [...zones].sort((left, right) => left.localeCompare(right));
 }
 
 /**
- * Settings dialog for the saved IANA time zone (ADR 0002 item 8 and ADR 0003
- * item 16). The list is searchable through a datalist and a UTC save offers
- * the browser zone when they differ.
+ * Floating settings surface for the saved IANA time zone (ADR 0002 item 8 and
+ * ADR 0003 item 16). The zone list is filtered by a text input, and a UTC save
+ * offers the browser zone when the two differ.
  */
 export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
   const titleId = useId();
-  const listId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const searchId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
   const settingsQuery = useSettingsQuery();
   const updateSettings = useUpdateSettings();
   const [draft, setDraft] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const zones = useMemo(() => supportedZones(), []);
   const browserZone = useMemo(() => {
@@ -44,9 +48,13 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
 
   const savedZone = settingsQuery.data?.timezone ?? "";
   const value = draft ?? savedZone;
+  const filteredZones = useMemo(() => {
+    const needle = filter.trim().toLowerCase();
+    return needle ? zones.filter((zone) => zone.toLowerCase().includes(needle)) : zones;
+  }, [zones, filter]);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    searchRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onClose();
@@ -73,7 +81,8 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
 
   return (
     <div className={styles.overlay} role="presentation" onPointerDown={onClose}>
-      <section
+      <Surface
+        elevation="floating"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -99,28 +108,47 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
               }
             }}
           >
-            <label className={styles.label} htmlFor={`${listId}-input`}>
-              Time zone
-            </label>
             <p className={styles.hint}>
-              IANA zone used for deadlines and dates. Type to search, for example Europe/Berlin.
+              IANA zone used for deadlines, history, and every date in the app.
             </p>
+
+            <label className={styles.label} htmlFor={searchId}>
+              Search time zones
+            </label>
             <input
-              ref={inputRef}
-              id={`${listId}-input`}
+              ref={searchRef}
+              id={searchId}
               className={styles.input}
-              list={listId}
-              value={value}
-              onChange={(event) => setDraft(event.target.value)}
+              type="search"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              placeholder="For example Europe/Berlin"
               autoComplete="off"
               spellCheck={false}
               maxLength={64}
             />
-            <datalist id={listId}>
-              {zones.map((zone) => (
-                <option key={zone} value={zone} />
+
+            <ul className={styles.zoneList} aria-label="Time zones">
+              {filteredZones.map((zone) => (
+                <li key={zone}>
+                  <button
+                    type="button"
+                    className={styles.zone}
+                    aria-pressed={value === zone}
+                    onClick={() => setDraft(zone)}
+                  >
+                    {zone}
+                  </button>
+                </li>
               ))}
-            </datalist>
+              {filteredZones.length === 0 ? (
+                <li className={styles.hint}>No zone matches this search.</li>
+              ) : null}
+            </ul>
+
+            <p className={styles.selected}>
+              Selected: <strong>{value || "None"}</strong>
+            </p>
 
             {savedZone === "UTC" && browserZone !== "UTC" ? (
               <p className={styles.notice}>
@@ -130,7 +158,7 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
                   className={styles.linkButton}
                   onClick={() => save(browserZone)}
                 >
-                  Use the browser zone
+                  Use {browserZone}
                 </button>
               </p>
             ) : null}
@@ -155,7 +183,7 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
             </p>
           </form>
         )}
-      </section>
+      </Surface>
     </div>
   );
 }

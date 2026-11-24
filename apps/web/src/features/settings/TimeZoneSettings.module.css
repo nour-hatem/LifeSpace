@@ -12,6 +12,8 @@
 
 .dialog {
   width: min(32rem, 100%);
+  max-height: calc(100vh - var(--space-6));
+  overflow-y: auto;
   padding: var(--space-5);
   border: 1px solid var(--color-text-muted);
   border-radius: var(--radius-panel);
@@ -47,6 +49,48 @@
   border: 1px solid var(--color-text-muted);
   border-radius: var(--radius-control);
   background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.zoneList {
+  display: grid;
+  gap: 2px;
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+
+.zone {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.zone:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+.zone[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+.selected {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.selected strong {
   color: var(--color-text);
 }
 
