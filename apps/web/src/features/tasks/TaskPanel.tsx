@@ -89,7 +89,7 @@ function parsedEstimate(raw: string): number | null {
   if (!Number.isFinite(value)) {
     return null;
   }
-  return Math.min(ESTIMATE_LIMIT, Math.round(value));
+  return value;
 }
 
 /**
