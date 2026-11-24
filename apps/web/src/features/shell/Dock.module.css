@@ -15,6 +15,8 @@
 .list {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -74,9 +76,10 @@
 @media (max-width: 640px) {
   .item {
     padding: 0 var(--space-2);
+    gap: var(--space-1);
   }
 
   .comingSoon {
-    display: none;
+    font-size: 10px;
   }
 }
