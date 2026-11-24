@@ -1,15 +1,23 @@
-import { forceCollide, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
+import {
+  forceCollide,
+  forceManyBody,
+  forceSimulation,
+  forceX,
+  forceY,
+  type SimulationNodeDatum,
+} from "d3-force";
 
 import type { Task, TaskCategory } from "../../shared/api/types";
 import { bubbleDiameter } from "../tasks/taskPresentation";
 import type { BubblePosition } from "./positionStore";
 
 /** Logical space size before pan and zoom (ADR 0003 item 9). */
-export const LAYOUT_WIDTH = 1800;
-export const LAYOUT_HEIGHT = 1200;
+export const LAYOUT_WIDTH = 2000;
+export const LAYOUT_HEIGHT = 1400;
 
 const MARGIN = 56;
 const LABEL_SPACE = 26;
+const COLLISION_PADDING = 6;
 
 const CATEGORY_ANCHORS: Record<TaskCategory, { x: number; y: number }> = {
   work: { x: 0.24, y: 0.32 },
@@ -69,12 +77,14 @@ export function computeLayout(tasks: readonly Task[], seed = 42): Record<string,
   });
 
   const simulation = forceSimulation<LayoutNode>(nodes)
+    .randomSource(mulberry32(seed))
     .force(
       "collide",
-      forceCollide<LayoutNode>((node) => node.radius + 16)
+      forceCollide<LayoutNode>((node) => node.radius + COLLISION_PADDING)
         .strength(1)
         .iterations(2),
     )
+    .force("charge", forceManyBody<LayoutNode>().strength(-6))
     .force(
       "x",
       forceX<LayoutNode>((node) => anchorOf(node.category).x * LAYOUT_WIDTH).strength(0.045),

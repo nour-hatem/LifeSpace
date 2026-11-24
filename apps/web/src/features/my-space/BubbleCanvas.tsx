@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
@@ -25,8 +26,10 @@ type BubbleCanvasProps = {
   onMenu: (task: Task, point: { x: number; y: number }) => void;
 };
 
-const MIN_ZOOM = 0.3;
+const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2;
+const PAN_STEP = 40;
+const PAN_STEP_LARGE = 120;
 
 type PanState = {
   pointerId: number;
@@ -88,6 +91,23 @@ export function BubbleCanvas({
     return () => observer.disconnect();
   }, [fit]);
 
+  // Ctrl plus wheel zooms around the current transform (ADR 0003 item 9).
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) {
+      return;
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) {
+        return;
+      }
+      event.preventDefault();
+      setZoom((value) => clamp(value * Math.exp(-event.deltaY * 0.002), MIN_ZOOM, MAX_ZOOM));
+    };
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", onWheel);
+  }, []);
+
   const zoomBy = (factor: number) => {
     setZoom((value) => clamp(value * factor, MIN_ZOOM, MAX_ZOOM));
   };
@@ -126,7 +146,27 @@ export function BubbleCanvas({
     }
   };
 
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || !event.key.startsWith("Arrow")) {
+      return;
+    }
+    const step = event.shiftKey ? PAN_STEP_LARGE : PAN_STEP;
+    const delta = {
+      ArrowLeft: { x: step, y: 0 },
+      ArrowRight: { x: -step, y: 0 },
+      ArrowUp: { x: 0, y: step },
+      ArrowDown: { x: 0, y: -step },
+    }[event.key];
+    if (delta) {
+      event.preventDefault();
+      setPan((value) => ({ x: value.x + delta.x, y: value.y + delta.y }));
+    }
+  };
+
   return (
+    // The spatial canvas is a custom pan surface, so it owns focus and pointer
+    // handling by design (ADR 0003 item 9).
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={viewportRef}
       className={styles.viewport}
@@ -134,12 +174,19 @@ export function BubbleCanvas({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      aria-label="Spatial task space"
+      onKeyDown={handleKeyDown}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      aria-label="Spatial task space. Drag the background or use the arrow keys to pan, and Control plus wheel to zoom."
       role="region"
     >
       <div
         className={styles.layer}
-        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+        style={{
+          width: LAYOUT_WIDTH,
+          height: LAYOUT_HEIGHT,
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+        }}
       >
         {tasks.map((task) => {
           const position = positions[task.id] ?? { x: LAYOUT_WIDTH / 2, y: LAYOUT_HEIGHT / 2 };

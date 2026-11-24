@@ -23,8 +23,6 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 1800px;
-  height: 1200px;
   transform-origin: 0 0;
   will-change: transform;
 }
