@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button, Skeleton, VisuallyHidden } from "../../design-system";
 import type { Task, TaskStatus } from "../../shared/api/types";
@@ -73,7 +73,7 @@ export function MySpacePage() {
   const [panelMode, setPanelMode] = useState<"view" | "edit">("view");
   const [panelIntent, setPanelIntent] = useState<PanelIntent>("none");
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null);
-  const quickAddRef = useRef<HTMLInputElement>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const isNarrow = useMediaQuery("(max-width: 639px)");
   // The list is the default below 640 px, but the toggle stays available (ADR 0003 item 13).
   const effectiveView: "space" | "list" = viewChoice ?? (isNarrow ? "list" : "space");
@@ -223,7 +223,16 @@ export function MySpacePage() {
         </div>
       </header>
 
-      <QuickAdd titleInputRef={quickAddRef} onCreated={() => announce("Task created")} />
+      <QuickAdd
+        open={quickAddOpen}
+        timeZone={timeZone}
+        onOpenChange={setQuickAddOpen}
+        onAnnounce={announce}
+        onCreated={(task) => {
+          announce("Task created");
+          openTask(task, "view");
+        }}
+      />
 
       <section className={styles.workspace} aria-label="Tasks">
         <div className={styles.toolbar}>
@@ -281,8 +290,9 @@ export function MySpacePage() {
         ) : activeTasks.length === 0 ? (
           <div className={styles.empty}>
             <h2>Your space is clear</h2>
-            <p>Add a task to see it float here. Try “Draft the Q4 report”.</p>
-            <Button onClick={() => quickAddRef.current?.focus()}>Add your first task</Button>
+            <p>Add a task to see it float here.</p>
+            <p>For example: write the project report by Thursday</p>
+            <Button onClick={() => setQuickAddOpen(true)}>Add a task</Button>
           </div>
         ) : (
           <BubbleCanvas

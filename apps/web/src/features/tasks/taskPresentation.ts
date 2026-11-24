@@ -194,6 +194,85 @@ export function deadlineInputValue(deadline: TaskDeadline | null): string {
   return deadline ? deadline.value.slice(0, 10) : "";
 }
 
+type ZoneParts = {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+};
+
+function zoneParts(date: Date, timeZone: string): ZoneParts {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const read = (type: string): number => Number(parts.find((part) => part.type === type)?.value);
+  return {
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
+    hour: read("hour") % 24,
+    minute: read("minute"),
+    second: read("second"),
+  };
+}
+
+/**
+ * Converts a wall-clock "YYYY-MM-DDTHH:mm" in an IANA zone to an aware ISO
+ * instant. Two passes handle daylight-saving offsets (ADR 0003 item 16).
+ */
+export function wallTimeToIso(wallTime: string, timeZone: string): string | null {
+  if (!wallTime) {
+    return null;
+  }
+  const base = new Date(`${wallTime.length === 16 ? `${wallTime}:00` : wallTime}Z`);
+  if (Number.isNaN(base.getTime())) {
+    return null;
+  }
+  const offsetAt = (date: Date): number => {
+    const parts = zoneParts(date, timeZone);
+    const asUtc = Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+    );
+    return asUtc - date.getTime();
+  };
+  try {
+    let instant = new Date(base.getTime() - offsetAt(base));
+    instant = new Date(base.getTime() - offsetAt(instant));
+    return instant.toISOString();
+  } catch {
+    return null;
+  }
+}
+
+/** Converts an ISO instant to a wall-clock "YYYY-MM-DDTHH:mm" in an IANA zone. */
+export function isoToWallTime(iso: string, timeZone: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  try {
+    const parts = zoneParts(date, timeZone);
+    const pad = (value: number): string => String(value).padStart(2, "0");
+    return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`;
+  } catch {
+    return "";
+  }
+}
+
 /** Builds a date-only deadline from a date input value. */
 export function dateDeadline(value: string): TaskDeadline | null {
   return value ? { kind: "date", value } : null;

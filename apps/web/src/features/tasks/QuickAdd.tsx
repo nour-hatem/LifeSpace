@@ -1,18 +1,23 @@
-import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "../../shared/api/client";
-import type { Task, TaskCategory, TaskPriority } from "../../shared/api/types";
-import { Button, Surface } from "../../design-system";
+import type { Task, TaskCategory, TaskDeadline, TaskPriority } from "../../shared/api/types";
+import { Button, IconButton, Surface } from "../../design-system";
 
-import { CATEGORY_LABELS, PRIORITY_LABELS, dateDeadline } from "./taskPresentation";
+import { CATEGORY_LABELS, PRIORITY_LABELS, wallTimeToIso } from "./taskPresentation";
 import { useCreateTask } from "./useTasks";
 
 import styles from "./QuickAdd.module.css";
 
 type QuickAddProps = {
+  open: boolean;
+  timeZone: string;
+  onOpenChange: (open: boolean) => void;
   onCreated: (task: Task) => void;
-  titleInputRef?: RefObject<HTMLInputElement | null>;
+  onAnnounce: (message: string) => void;
 };
+
+type DeadlineKind = "date" | "datetime";
 
 const TITLE_LIMIT = 500;
 const ESTIMATE_LIMIT = 2_147_483_647;
@@ -31,50 +36,102 @@ function newIdempotencyKey(): string {
   return `task-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function parsedEstimate(raw: string): number | null {
+  if (raw.trim() === "") {
+    return null;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) {
+    return null;
+  }
+  return Math.min(ESTIMATE_LIMIT, Math.round(value));
+}
+
 /**
- * Quick add form: a required title plus optional category, priority, estimate,
- * and deadline (ADR 0003 item 12). New tasks are Planned unless the owner
- * chooses Inbox, and server validation messages are shown beside the field.
+ * Floating quick add: a compact form in a floating Surface with the server as
+ * the authority for validation (ADR 0003 item 12). The idempotency key is kept
+ * for retries of the same draft and regenerated after success or an edit.
  */
-export function QuickAdd({ onCreated, titleInputRef }: QuickAddProps) {
+export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }: QuickAddProps) {
   const titleId = useId();
   const formId = useId();
   const createTask = useCreateTask();
-  const localTitleRef = useRef<HTMLInputElement>(null);
-  const titleRef = titleInputRef ?? localTitleRef;
+  const titleRef = useRef<HTMLInputElement>(null);
+  const keyRef = useRef<string | null>(null);
   const [title, setTitle] = useState("");
-  const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState<TaskCategory | "">("");
   const [priority, setPriority] = useState<TaskPriority | "">("");
   const [estimate, setEstimate] = useState("");
-  const [deadline, setDeadline] = useState("");
+  const [deadlineKind, setDeadlineKind] = useState<DeadlineKind>("date");
+  const [deadlineDate, setDeadlineDate] = useState("");
+  const [deadlineTime, setDeadlineTime] = useState("");
   const [inbox, setInbox] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [localTitleError, setLocalTitleError] = useState<string | null>(null);
 
   const serverError = createTask.error instanceof ApiError ? createTask.error : null;
-  const titleError = localError ?? (serverError?.field === "title" ? serverError.detail : null);
-  const generalError = serverError && serverError.field !== "title" ? serverError.detail : null;
+  const titleError =
+    localTitleError ?? (serverError?.field === "title" ? serverError.detail : null);
+  const fieldError = (field: string): string | null =>
+    serverError?.field === field ? serverError.detail : null;
+  const generalError =
+    serverError && !serverError.field && !localTitleError ? serverError.detail : null;
+
+  useEffect(() => {
+    if (open) {
+      titleRef.current?.focus();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onOpenChange]);
+
+  const markDirty = () => {
+    keyRef.current = null;
+  };
 
   const reset = () => {
     setTitle("");
     setCategory("");
     setPriority("");
     setEstimate("");
-    setDeadline("");
+    setDeadlineKind("date");
+    setDeadlineDate("");
+    setDeadlineTime("");
     setInbox(false);
-    setLocalError(null);
-    titleRef.current?.focus();
+    setLocalTitleError(null);
+    keyRef.current = null;
+    createTask.reset();
+  };
+
+  const deadline = (): TaskDeadline | null => {
+    if (deadlineKind === "date") {
+      return deadlineDate ? { kind: "date", value: deadlineDate } : null;
+    }
+    const iso = wallTimeToIso(deadlineTime, timeZone);
+    return iso ? { kind: "datetime", value: iso } : null;
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) {
-      setLocalError("A title is required.");
+      setLocalTitleError("A title is required.");
       return;
     }
-    setLocalError(null);
-    const estimateValue = estimate.trim() === "" ? null : Number(estimate);
+    setLocalTitleError(null);
+    if (!keyRef.current) {
+      keyRef.current = newIdempotencyKey();
+    }
     createTask.mutate(
       {
         body: {
@@ -82,139 +139,260 @@ export function QuickAdd({ onCreated, titleInputRef }: QuickAddProps) {
           status: inbox ? "inbox" : "planned",
           category: category || null,
           priority: priority || null,
-          estimate_minutes:
-            estimateValue !== null && Number.isFinite(estimateValue) && estimateValue > 0
-              ? Math.min(ESTIMATE_LIMIT, Math.round(estimateValue))
-              : null,
-          deadline: dateDeadline(deadline),
+          estimate_minutes: parsedEstimate(estimate),
+          deadline: deadline(),
         },
-        idempotencyKey: newIdempotencyKey(),
+        idempotencyKey: keyRef.current,
       },
       {
         onSuccess: (task) => {
           reset();
+          onOpenChange(false);
           onCreated(task);
+        },
+        onError: (error) => {
+          onAnnounce(error.message);
         },
       },
     );
   };
 
   return (
-    <Surface className={styles.panel}>
-      <form className={styles.form} onSubmit={submit} aria-labelledby={`${formId}-heading`}>
-        <h2 id={`${formId}-heading`} className={styles.heading}>
-          Quick add
-        </h2>
-        <div className={styles.row}>
-          <label className={styles.titleLabel} htmlFor={titleId}>
-            Task title
-          </label>
-          <input
-            ref={titleRef}
-            id={titleId}
-            className={styles.input}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={TITLE_LIMIT}
-            placeholder="Draft the Q4 report"
-            aria-invalid={titleError ? true : undefined}
-            aria-describedby={titleError ? `${titleId}-error` : undefined}
-            autoComplete="off"
-          />
-          <Button type="submit" loading={createTask.isPending}>
-            Add task
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={expanded}
-            aria-controls={`${formId}-options`}
-            onClick={() => setExpanded((value) => !value)}
+    <>
+      <Button
+        className={styles.fab}
+        onClick={() => onOpenChange(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <span aria-hidden="true">＋</span> Add task
+      </Button>
+
+      {open ? (
+        <div
+          className={styles.overlay}
+          role="presentation"
+          onPointerDown={() => onOpenChange(false)}
+        >
+          <Surface
+            elevation="floating"
+            className={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${formId}-heading`}
+            onPointerDown={(event) => event.stopPropagation()}
           >
-            {expanded ? "Fewer options" : "More options"}
-          </Button>
+            <form className={styles.form} onSubmit={submit} noValidate>
+              <header className={styles.header}>
+                <h2 id={`${formId}-heading`} className={styles.heading}>
+                  Add a task
+                </h2>
+                <IconButton label="Close quick add" onClick={() => onOpenChange(false)}>
+                  ×
+                </IconButton>
+              </header>
+
+              <div className={styles.field}>
+                <label htmlFor={titleId}>Title</label>
+                <input
+                  ref={titleRef}
+                  id={titleId}
+                  className={styles.input}
+                  value={title}
+                  onChange={(event) => {
+                    setTitle(event.target.value);
+                    markDirty();
+                  }}
+                  maxLength={TITLE_LIMIT}
+                  placeholder="For example: write the project report by Thursday"
+                  aria-invalid={titleError ? true : undefined}
+                  aria-describedby={titleError ? `${titleId}-error` : `${titleId}-hint`}
+                  dir="auto"
+                  autoComplete="off"
+                />
+                {titleError ? (
+                  <p id={`${titleId}-error`} className={styles.error} role="alert">
+                    {titleError}
+                  </p>
+                ) : (
+                  <span id={`${titleId}-hint`} className={styles.hint}>
+                    Up to {TITLE_LIMIT} characters.
+                  </span>
+                )}
+              </div>
+
+              <div className={styles.grid}>
+                <div className={styles.field}>
+                  <label htmlFor={`${formId}-category`}>Category</label>
+                  <select
+                    id={`${formId}-category`}
+                    className={styles.input}
+                    value={category}
+                    onChange={(event) => {
+                      setCategory(event.target.value as TaskCategory | "");
+                      markDirty();
+                    }}
+                  >
+                    <option value="">None</option>
+                    {CATEGORIES.map((value) => (
+                      <option key={value} value={value}>
+                        {CATEGORY_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldError("category") ? (
+                    <p className={styles.error} role="alert">
+                      {fieldError("category")}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor={`${formId}-priority`}>Priority</label>
+                  <select
+                    id={`${formId}-priority`}
+                    className={styles.input}
+                    value={priority}
+                    onChange={(event) => {
+                      setPriority(event.target.value as TaskPriority | "");
+                      markDirty();
+                    }}
+                  >
+                    <option value="">None</option>
+                    {PRIORITIES.map((value) => (
+                      <option key={value} value={value}>
+                        {PRIORITY_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldError("priority") ? (
+                    <p className={styles.error} role="alert">
+                      {fieldError("priority")}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor={`${formId}-estimate`}>Estimate (minutes)</label>
+                  <input
+                    id={`${formId}-estimate`}
+                    className={styles.input}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={ESTIMATE_LIMIT}
+                    step={1}
+                    value={estimate}
+                    onChange={(event) => {
+                      setEstimate(event.target.value);
+                      markDirty();
+                    }}
+                  />
+                  <span className={styles.hint}>Whole minutes, at least 1.</span>
+                  {fieldError("estimate_minutes") ? (
+                    <p className={styles.error} role="alert">
+                      {fieldError("estimate_minutes")}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor={`${formId}-deadline-kind`}>Deadline type</label>
+                  <select
+                    id={`${formId}-deadline-kind`}
+                    className={styles.input}
+                    value={deadlineKind}
+                    onChange={(event) => {
+                      setDeadlineKind(event.target.value as DeadlineKind);
+                      markDirty();
+                    }}
+                  >
+                    <option value="date">Date</option>
+                    <option value="datetime">Date and time</option>
+                  </select>
+                </div>
+
+                <div className={styles.field}>
+                  {deadlineKind === "date" ? (
+                    <>
+                      <label htmlFor={`${formId}-deadline-date`}>Deadline date</label>
+                      <input
+                        id={`${formId}-deadline-date`}
+                        className={styles.input}
+                        type="date"
+                        min="1970-01-01"
+                        max="2999-12-31"
+                        value={deadlineDate}
+                        onChange={(event) => {
+                          setDeadlineDate(event.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <label htmlFor={`${formId}-deadline-time`}>
+                        Deadline date and time ({timeZone})
+                      </label>
+                      <input
+                        id={`${formId}-deadline-time`}
+                        className={styles.input}
+                        type="datetime-local"
+                        min="1970-01-01T00:00"
+                        max="2999-12-31T23:59"
+                        value={deadlineTime}
+                        onChange={(event) => {
+                          setDeadlineTime(event.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </>
+                  )}
+                  {fieldError("deadline") ? (
+                    <p className={styles.error} role="alert">
+                      {fieldError("deadline")}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <label className={styles.checkbox}>
+                <input
+                  type="checkbox"
+                  checked={inbox}
+                  onChange={(event) => {
+                    setInbox(event.target.checked);
+                    markDirty();
+                  }}
+                />
+                Add to Inbox instead
+              </label>
+
+              {generalError ? (
+                <p className={styles.error} role="alert">
+                  {generalError}
+                </p>
+              ) : null}
+
+              <div className={styles.actions}>
+                <Button type="submit" loading={createTask.isPending}>
+                  Add task
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    reset();
+                    onOpenChange(false);
+                  }}
+                >
+                  Discard
+                </Button>
+              </div>
+            </form>
+          </Surface>
         </div>
-
-        {titleError ? (
-          <p id={`${titleId}-error`} className={styles.error} role="alert">
-            {titleError}
-          </p>
-        ) : null}
-
-        {expanded ? (
-          <div id={`${formId}-options`} className={styles.options}>
-            <div className={styles.field}>
-              <label htmlFor={`${formId}-category`}>Category</label>
-              <select
-                id={`${formId}-category`}
-                value={category}
-                onChange={(event) => setCategory(event.target.value as TaskCategory | "")}
-              >
-                <option value="">None</option>
-                {CATEGORIES.map((value) => (
-                  <option key={value} value={value}>
-                    {CATEGORY_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.field}>
-              <label htmlFor={`${formId}-priority`}>Priority</label>
-              <select
-                id={`${formId}-priority`}
-                value={priority}
-                onChange={(event) => setPriority(event.target.value as TaskPriority | "")}
-              >
-                <option value="">None</option>
-                {PRIORITIES.map((value) => (
-                  <option key={value} value={value}>
-                    {PRIORITY_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.field}>
-              <label htmlFor={`${formId}-estimate`}>Estimate (minutes)</label>
-              <input
-                id={`${formId}-estimate`}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={ESTIMATE_LIMIT}
-                step={1}
-                value={estimate}
-                onChange={(event) => setEstimate(event.target.value)}
-              />
-              <span className={styles.hint}>Between 1 and {ESTIMATE_LIMIT.toLocaleString()}.</span>
-            </div>
-            <div className={styles.field}>
-              <label htmlFor={`${formId}-deadline`}>Deadline</label>
-              <input
-                id={`${formId}-deadline`}
-                type="date"
-                value={deadline}
-                onChange={(event) => setDeadline(event.target.value)}
-                min="1970-01-01"
-                max="2999-12-31"
-              />
-            </div>
-            <label className={styles.checkbox}>
-              <input
-                type="checkbox"
-                checked={inbox}
-                onChange={(event) => setInbox(event.target.checked)}
-              />
-              Add to Inbox instead
-            </label>
-          </div>
-        ) : null}
-
-        {generalError ? (
-          <p className={styles.error} role="alert">
-            {generalError}
-          </p>
-        ) : null}
-      </form>
-    </Surface>
+      ) : null}
+    </>
   );
 }

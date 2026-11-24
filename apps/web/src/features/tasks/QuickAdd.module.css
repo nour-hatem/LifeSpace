@@ -1,53 +1,50 @@
-/* Quick add styles use only design tokens (ADR 0003 items 5, 6, and 12). */
-.panel {
+/* Quick add styles use only design tokens (ADR 0003 items 5, 6, 12, and 13). */
+.fab {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: var(--z-dock);
+  min-height: 44px;
+  box-shadow: var(--shadow-floating);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-panel);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background-color: color-mix(in srgb, var(--color-bg) 65%, transparent);
+}
+
+.dialog {
+  width: min(34rem, 100%);
+  max-height: calc(100vh - var(--space-7));
+  overflow-y: auto;
   padding: var(--space-4);
 }
 
-.form {
-  display: grid;
-  gap: var(--space-2);
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .heading {
   font-size: var(--text-lg);
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+.form {
+  display: grid;
+  gap: var(--space-3);
 }
 
-.titleLabel {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.input {
-  flex: 1 1 16rem;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-text-muted);
-  border-radius: var(--radius-control);
-  background-color: var(--color-bg);
-  color: var(--color-text);
-}
-
-.input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.options {
+.grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-text-muted);
 }
 
 .field {
@@ -56,14 +53,17 @@
   font-size: var(--text-sm);
 }
 
-.field select,
-.field input {
+.input {
   min-height: 44px;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-text-muted);
   border-radius: var(--radius-control);
   background-color: var(--color-bg);
   color: var(--color-text);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
 }
 
 .hint {
@@ -76,11 +76,22 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 44px;
-  grid-column: 1 / -1;
   font-size: var(--text-sm);
 }
 
 .error {
   color: var(--color-danger);
   font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .overlay {
+    background-color: var(--color-bg);
+  }
 }
