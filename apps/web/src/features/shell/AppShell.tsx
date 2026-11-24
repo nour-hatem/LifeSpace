@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { VisuallyHidden } from "../../design-system";
 import { MySpacePage } from "../my-space/MySpacePage";
 import { TimeZoneSettings } from "../settings/TimeZoneSettings";
 import { Dock } from "./Dock";
@@ -15,6 +16,9 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
+      <h1>
+        <VisuallyHidden>LifeSpace</VisuallyHidden>
+      </h1>
       <MySpacePage />
       <Dock onOpenSettings={() => setSettingsOpen(true)} />
       {settingsOpen ? <TimeZoneSettings onClose={() => setSettingsOpen(false)} /> : null}
