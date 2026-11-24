@@ -157,7 +157,10 @@ export function TaskPanel({
   }, [confirm]);
 
   const updateError = updateTask.error;
-  const stale = isStaleVersion(updateError);
+  const stale =
+    isStaleVersion(updateError) ||
+    isStaleVersion(lifecycle.error) ||
+    isStaleVersion(deleteTask.error);
   const updateApiError = updateError instanceof ApiError ? updateError : null;
   const lifecycleError = lifecycle.error;
   const deleteError = deleteTask.error;
@@ -261,7 +264,10 @@ export function TaskPanel({
           setCancelReason("");
           onAnnounce("Task canceled");
         },
-        onError: (error) => onAnnounce(error.message),
+        onError: (error) => {
+          if (isStaleVersion(error)) setConfirm("none");
+          onAnnounce(error.message);
+        },
       },
     );
   };
@@ -275,7 +281,10 @@ export function TaskPanel({
           onAnnounce("Task deleted");
           onClose();
         },
-        onError: (error) => onAnnounce(error.message),
+        onError: (error) => {
+          if (isStaleVersion(error)) setConfirm("none");
+          onAnnounce(error.message);
+        },
       },
     );
   };
@@ -334,6 +343,8 @@ export function TaskPanel({
               variant="secondary"
               onClick={() => {
                 updateTask.reset();
+                lifecycle.reset();
+                deleteTask.reset();
                 onReload();
               }}
             >
@@ -393,7 +404,7 @@ export function TaskPanel({
               </p>
             ) : null}
 
-            {lifecycleError ? (
+            {lifecycleError && !isStaleVersion(lifecycleError) ? (
               <p className={styles.error} role="alert">
                 {lifecycleError.message}
               </p>
@@ -698,7 +709,7 @@ export function TaskPanel({
             <>
               <h3 id={`${formId}-dialog-title`}>Delete this task?</h3>
               <p>This removes the task from every view. It cannot be undone.</p>
-              {deleteError ? (
+              {deleteError && !isStaleVersion(deleteError) ? (
                 <p className={styles.error} role="alert">
                   {deleteError.message}
                 </p>

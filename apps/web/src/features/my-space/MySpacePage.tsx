@@ -5,6 +5,7 @@ import type { Task, TaskStatus } from "../../shared/api/types";
 import { QuickAdd } from "../tasks/QuickAdd";
 import { TaskList } from "../tasks/TaskList";
 import { TaskPanel, type PanelIntent } from "../tasks/TaskPanel";
+import { isStaleVersion } from "../tasks/taskApi";
 import {
   ACTION_ANNOUNCEMENTS,
   STATUS_FILTERS,
@@ -67,6 +68,7 @@ export function MySpacePage() {
   const [layoutSeed, setLayoutSeed] = useState(DEFAULT_LAYOUT_SEED);
   const [persistenceLost, setPersistenceLost] = useState(() => !store.persistent);
   const [announcement, setAnnouncement] = useState("");
+  const [staleAction, setStaleAction] = useState(false);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [viewChoice, setViewChoice] = useState<"space" | "list" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => readTaskParam());
@@ -196,7 +198,12 @@ export function MySpacePage() {
       { id: task.id, action, version: task.version },
       {
         onSuccess: () => announce(ACTION_ANNOUNCEMENTS[action] ?? "Task updated"),
-        onError: (error) => announce(error.message),
+        onError: (error) => {
+          if (isStaleVersion(error)) {
+            setStaleAction(true);
+          }
+          announce(error.message);
+        },
       },
     );
   };
@@ -279,6 +286,20 @@ export function MySpacePage() {
           <div className={styles.errorBanner} role="alert">
             <p>{queryError.message}</p>
             <Button onClick={() => void tasksQuery.refetch()}>Retry</Button>
+          </div>
+        ) : null}
+
+        {staleAction ? (
+          <div className={styles.errorBanner} role="alert">
+            <p>This task changed elsewhere</p>
+            <Button
+              onClick={() => {
+                setStaleAction(false);
+                void tasksQuery.refetch();
+              }}
+            >
+              Reload
+            </Button>
           </div>
         ) : null}
 
