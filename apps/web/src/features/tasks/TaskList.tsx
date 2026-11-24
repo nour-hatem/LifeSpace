@@ -1,4 +1,4 @@
-import { Chip } from "../../design-system";
+import { Button, Chip } from "../../design-system";
 import type { Task } from "../../shared/api/types";
 
 import {
@@ -19,6 +19,7 @@ type TaskListProps = {
   tasks: readonly Task[];
   timeZone: string;
   onOpen: (task: Task) => void;
+  onAdd?: () => void;
 };
 
 /**
@@ -26,12 +27,13 @@ type TaskListProps = {
  * spatial view (ADR 0003 items 8, 13, and 14). Every row states status,
  * priority, category, deadline, and estimate in text.
  */
-export function TaskList({ tasks, timeZone, onOpen }: TaskListProps) {
+export function TaskList({ tasks, timeZone, onOpen, onAdd }: TaskListProps) {
   if (tasks.length === 0) {
     return (
-      <p className={styles.empty}>
-        No tasks match this filter yet. Add a task above or choose another status.
-      </p>
+      <div className={styles.empty}>
+        <p>No tasks match this filter yet.</p>
+        {onAdd ? <Button onClick={onAdd}>Add a task</Button> : null}
+      </div>
     );
   }
 

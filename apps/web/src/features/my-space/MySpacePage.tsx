@@ -283,16 +283,19 @@ export function MySpacePage() {
         ) : null}
 
         {tasksQuery.isPending ? (
-          <div className={styles.loading} aria-label="Loading tasks">
-            <Skeleton height={64} />
-            <Skeleton height={64} />
-            <Skeleton height={64} />
+          <div className={styles.loading} role="status" aria-label="Loading tasks">
+            <Skeleton height={effectiveView === "list" ? 56 : 72} />
+            <Skeleton height={effectiveView === "list" ? 56 : 72} />
+            <Skeleton height={effectiveView === "list" ? 56 : 72} />
+            <Skeleton height={effectiveView === "list" ? 56 : 72} />
+            <VisuallyHidden>Loading tasks</VisuallyHidden>
           </div>
         ) : effectiveView === "list" ? (
           <TaskList
             tasks={listItems}
             timeZone={timeZone}
             onOpen={(task) => openTask(task, "view")}
+            onAdd={() => setQuickAddOpen(true)}
           />
         ) : activeTasks.length === 0 ? (
           <div className={styles.empty}>
