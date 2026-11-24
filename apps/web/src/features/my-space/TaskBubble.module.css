@@ -82,8 +82,10 @@
 }
 
 .categoryIcon {
+  display: inline-flex;
   font-size: 0.9em;
   line-height: 1;
+  color: var(--accent, var(--color-text));
 }
 
 .bubbleTitle {
@@ -100,7 +102,13 @@
   color: var(--color-text-muted);
 }
 
+/* Visible labels under the bubble: category, priority, status, overdue. */
 .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--space-1);
   max-width: 12rem;
   padding: 1px var(--space-1);
   border-radius: var(--radius-round);
@@ -108,10 +116,56 @@
   color: var(--color-text-muted);
   font-size: 11px;
   line-height: var(--leading-heading);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
+}
+
+.categoryLabel,
+.statusChip,
+.priorityChip,
+.overdueBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.categoryAccent {
+  display: inline-flex;
+}
+
+.priorityChip {
+  padding: 0 var(--space-1);
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: var(--radius-round);
+}
+
+.priorityChip[data-priority="critical"] {
+  color: var(--color-danger-text);
+}
+
+.priorityChip[data-priority="high"] {
+  color: var(--color-warning-text);
+}
+
+.priorityChip[data-priority="medium"] {
+  color: var(--color-primary-text);
+}
+
+.priorityChip[data-priority="low"] {
+  color: var(--color-neutral-text);
+}
+
+.statusChip {
+  padding: 0 var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  border-radius: var(--radius-round);
+}
+
+.overdueBadge {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-round);
+  color: var(--color-danger-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

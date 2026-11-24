@@ -3,16 +3,15 @@ import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } fro
 import type { Task, TaskStatus } from "../../shared/api/types";
 
 import type { BubblePosition } from "./positionStore";
+import { CategoryIcon, OverdueIcon } from "./TaskIcons";
 import {
   CATEGORY_ACCENTS,
-  CATEGORY_ICONS,
+  CATEGORY_LABELS,
   PRIORITY_GLOW,
   PRIORITY_GLOW_COLORS,
   PRIORITY_LABELS,
   STATUS_LABELS,
   bubbleDiameter,
-  formatEstimate,
-  taskSummary,
 } from "../tasks/taskPresentation";
 
 import styles from "./TaskBubble.module.css";
@@ -49,7 +48,8 @@ const STATUS_CLASS: Record<TaskStatus, string | undefined> = {
 
 const LONG_PRESS_MS = 500;
 const DRAG_THRESHOLD = 4;
-const KEYBOARD_STEP = 24;
+const KEYBOARD_STEP = 10;
+const KEYBOARD_STEP_LARGE = 50;
 
 /**
  * Task bubble: size from the estimate, priority glow plus a text label,
@@ -189,28 +189,28 @@ export function TaskBubble({
       onMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
       return;
     }
-    if (event.altKey && event.key.startsWith("Arrow")) {
-      event.preventDefault();
-      const step = {
-        ArrowLeft: { x: -KEYBOARD_STEP, y: 0 },
-        ArrowRight: { x: KEYBOARD_STEP, y: 0 },
-        ArrowUp: { x: 0, y: -KEYBOARD_STEP },
-        ArrowDown: { x: 0, y: KEYBOARD_STEP },
+    // Arrow keys nudge a focused bubble; Shift makes the step larger (ADR 0003 item 1).
+    if (event.key.startsWith("Arrow") && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP;
+      const delta = {
+        ArrowLeft: { x: -step, y: 0 },
+        ArrowRight: { x: step, y: 0 },
+        ArrowUp: { x: 0, y: -step },
+        ArrowDown: { x: 0, y: step },
       }[event.key];
-      if (step) {
-        const next = { x: position.x + step.x, y: position.y + step.y };
-        onCommit(next);
+      if (delta) {
+        event.preventDefault();
+        onCommit({ x: position.x + delta.x, y: position.y + delta.y });
       }
     }
   };
 
-  const meta = [
+  const accessibleName = [
+    `Task: ${task.title}`,
     STATUS_LABELS[task.status],
-    task.priority ? PRIORITY_LABELS[task.priority] : null,
-    task.is_overdue ? "Overdue" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    task.priority ? PRIORITY_LABELS[task.priority] : "no priority",
+    task.is_overdue ? "overdue" : "not overdue",
+  ].join(", ");
 
   return (
     <div className={styles.wrap} style={{ left: position.x, top: position.y }} data-bubble="true">
@@ -225,7 +225,7 @@ export function TaskBubble({
           .filter(Boolean)
           .join(" ")}
         style={bubbleStyle}
-        aria-label={`${task.title}. ${taskSummary(task)}. ${formatEstimate(task.estimate_minutes)}.`}
+        aria-label={accessibleName}
         aria-current={selected ? "true" : undefined}
         title={task.title}
         onPointerDown={handlePointerDown}
@@ -246,7 +246,7 @@ export function TaskBubble({
       >
         {task.category ? (
           <span className={styles.categoryIcon} aria-hidden="true">
-            {CATEGORY_ICONS[task.category]}
+            <CategoryIcon category={task.category} />
           </span>
         ) : null}
         <span className={styles.bubbleTitle} dir="auto">
@@ -255,7 +255,26 @@ export function TaskBubble({
         {hasEstimate ? null : <span className={styles.estimateLabel}>no estimate</span>}
       </button>
       <span className={styles.meta} aria-hidden="true">
-        {meta}
+        {task.category ? (
+          <span className={styles.categoryLabel}>
+            <span className={styles.categoryAccent} style={{ color: accent }}>
+              <CategoryIcon category={task.category} />
+            </span>
+            {CATEGORY_LABELS[task.category]}
+          </span>
+        ) : null}
+        {task.priority ? (
+          <span className={styles.priorityChip} data-priority={task.priority}>
+            {PRIORITY_LABELS[task.priority]}
+          </span>
+        ) : null}
+        <span className={styles.statusChip}>{STATUS_LABELS[task.status]}</span>
+        {task.is_overdue ? (
+          <span className={styles.overdueBadge}>
+            <OverdueIcon />
+            Overdue
+          </span>
+        ) : null}
       </span>
     </div>
   );
