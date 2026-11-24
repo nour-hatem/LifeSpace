@@ -271,7 +271,7 @@ export function MySpacePage() {
           )}
           <p className={styles.hint}>
             {effectiveView === "space"
-              ? "Drag bubbles to move them. Right click or Shift+F10 for actions. Alt+Arrow nudges a focused bubble."
+              ? "Drag the background or use arrow keys to pan. Focus a bubble and use arrow keys to move it; Shift moves 50 px. Right click or Shift+F10 for actions."
               : "Open a task to view details, edit it, or change its status."}
           </p>
         </div>
