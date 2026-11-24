@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../App";
@@ -72,7 +72,7 @@ describe("My Space page", () => {
   });
 
   it("shows the empty state when there are no active tasks", async () => {
-    mockApi([makeTask({ status: "completed", title: "Finished task" })]);
+    mockApi([]);
 
     renderApp();
 
@@ -81,6 +81,11 @@ describe("My Space page", () => {
       screen.getByText("For example: write the project report by Thursday"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add a task" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    expect(
+      await screen.findByText("For example: write the project report by Thursday"),
+    ).toBeInTheDocument();
   });
 
   it("shows the problem message and a Retry button on error", async () => {

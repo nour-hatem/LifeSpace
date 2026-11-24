@@ -311,6 +311,13 @@ export function MySpacePage() {
             <Skeleton height={effectiveView === "list" ? 56 : 72} />
             <VisuallyHidden>Loading tasks</VisuallyHidden>
           </div>
+        ) : items?.length === 0 ? (
+          <div className={styles.empty}>
+            <h2>Your space is clear</h2>
+            <p>Add a task to see it float here.</p>
+            <p>For example: write the project report by Thursday</p>
+            <Button onClick={() => setQuickAddOpen(true)}>Add a task</Button>
+          </div>
         ) : effectiveView === "list" ? (
           <TaskList
             tasks={listItems}
