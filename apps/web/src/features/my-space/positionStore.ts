@@ -57,9 +57,10 @@ export function parsePositions(raw: string | null): Record<string, BubblePositio
     const positions: Record<string, BubblePosition> = {};
     for (const [taskId, value] of Object.entries(parsed.positions)) {
       const position = toPosition(value);
-      if (position) {
-        positions[taskId] = position;
+      if (!position) {
+        return {};
       }
+      positions[taskId] = position;
     }
     return positions;
   } catch {

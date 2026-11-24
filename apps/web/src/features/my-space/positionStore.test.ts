@@ -43,10 +43,10 @@ describe("parsePositions", () => {
     expect(parsePositions(JSON.stringify({ version: 2, positions: {} }))).toEqual({});
   });
 
-  it("drops non-finite coordinates", () => {
+  it("treats non-finite coordinates as an empty store", () => {
     expect(
       parsePositions('{"version":1,"positions":{"a":{"x":1e999,"y":0},"b":{"x":1,"y":2}}}'),
-    ).toEqual({ b: { x: 1, y: 2 } });
+    ).toEqual({});
   });
 });
 
