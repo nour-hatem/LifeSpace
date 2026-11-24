@@ -68,14 +68,15 @@ export function MySpacePage() {
   const [persistenceLost, setPersistenceLost] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
-  const [view, setView] = useState<"space" | "list">("space");
+  const [viewChoice, setViewChoice] = useState<"space" | "list" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => readTaskParam());
   const [panelMode, setPanelMode] = useState<"view" | "edit">("view");
   const [panelIntent, setPanelIntent] = useState<PanelIntent>("none");
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
   const isNarrow = useMediaQuery("(max-width: 639px)");
-  const effectiveView: "space" | "list" = isNarrow ? "list" : view;
+  // The list is the default below 640 px, but the toggle stays available (ADR 0003 item 13).
+  const effectiveView: "space" | "list" = viewChoice ?? (isNarrow ? "list" : "space");
 
   const announce = useCallback((message: string) => {
     setAnnouncement(message);
@@ -185,24 +186,22 @@ export function MySpacePage() {
             {activeTasks.length} active · {overdueCount} overdue · {completedCount} completed
           </p>
         </div>
-        {isNarrow ? null : (
-          <div className={styles.viewToggle} role="group" aria-label="View">
-            <Button
-              variant={view === "space" ? "secondary" : "ghost"}
-              aria-pressed={view === "space"}
-              onClick={() => setView("space")}
-            >
-              Space
-            </Button>
-            <Button
-              variant={view === "list" ? "secondary" : "ghost"}
-              aria-pressed={view === "list"}
-              onClick={() => setView("list")}
-            >
-              List
-            </Button>
-          </div>
-        )}
+        <div className={styles.viewToggle} role="group" aria-label="View">
+          <Button
+            variant={effectiveView === "space" ? "secondary" : "ghost"}
+            aria-pressed={effectiveView === "space"}
+            onClick={() => setViewChoice("space")}
+          >
+            Space
+          </Button>
+          <Button
+            variant={effectiveView === "list" ? "secondary" : "ghost"}
+            aria-pressed={effectiveView === "list"}
+            onClick={() => setViewChoice("list")}
+          >
+            List
+          </Button>
+        </div>
       </header>
 
       <QuickAdd titleInputRef={quickAddRef} onCreated={() => announce("Task created")} />
