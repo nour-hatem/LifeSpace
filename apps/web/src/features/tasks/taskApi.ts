@@ -1,5 +1,6 @@
 import { ApiError, apiFetch } from "../../shared/api/client";
 import type {
+  EventPage,
   Settings,
   SettingsBody,
   Task,
@@ -10,6 +11,8 @@ import type {
 
 const TASKS_PATH = "/api/v1/tasks";
 const SETTINGS_PATH = "/api/v1/settings";
+const PAGE_LIMIT = 200;
+const TASK_CAP = 1000;
 
 function encodeQuery(params: Record<string, string>): string {
   return new URLSearchParams(params).toString();
@@ -24,11 +27,36 @@ function jsonInit(body: unknown, method = "POST"): RequestInit {
 }
 
 /**
- * Lists every task (limit 200) so My Space and its list filter share one cache
- * (ADR 0003 item 8: completed and canceled tasks appear only in the list).
+ * Lists every task (200 per page) so My Space and its list filter share one
+ * cache (ADR 0003 item 8: completed and canceled tasks appear only in the
+ * list). Follows next_cursor with a hard cap of 1,000 tasks.
  */
-export function listTasks(): Promise<TaskPage> {
-  return apiFetch<TaskPage>(`${TASKS_PATH}?${encodeQuery({ limit: "200" })}`);
+export async function listTasks(): Promise<Task[]> {
+  const tasks: Task[] = [];
+  let cursor: string | null = null;
+  let pages = 0;
+  do {
+    const params = new URLSearchParams({ limit: String(PAGE_LIMIT) });
+    if (cursor) {
+      params.set("cursor", cursor);
+    }
+    const page = await apiFetch<TaskPage>(`${TASKS_PATH}?${params.toString()}`);
+    tasks.push(...page.items);
+    cursor = page.next_cursor;
+    pages += 1;
+  } while (cursor && tasks.length < TASK_CAP && pages < TASK_CAP / PAGE_LIMIT + 1);
+  return tasks.slice(0, TASK_CAP);
+}
+
+/** Reads a single task; the list cache is the primary source for the panel. */
+export function getTask(id: string): Promise<Task> {
+  return apiFetch<Task>(`${TASKS_PATH}/${encodeURIComponent(id)}`);
+}
+
+/** Reads the first page of a task's status history, newest first (ADR 0002 item 15). */
+export function getTaskHistory(id: string, limit = 50): Promise<EventPage> {
+  const query = encodeQuery({ limit: String(limit) });
+  return apiFetch<EventPage>(`${TASKS_PATH}/${encodeURIComponent(id)}/history?${query}`);
 }
 
 /** Creates a task; the idempotency key guards against duplicate submits (ADR 0002 item 14). */

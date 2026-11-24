@@ -6,6 +6,8 @@ import {
   createTask,
   deleteTask,
   getSettings,
+  getTask,
+  getTaskHistory,
   listTasks,
   runLifecycleAction,
   updateSettings,
@@ -16,6 +18,8 @@ import type { TaskAction } from "./taskPresentation";
 /** React Query keys for the task cache (ADR 0003 item 12). */
 export const taskKeys = {
   all: ["tasks"] as const,
+  detail: (id: string) => ["tasks", id] as const,
+  history: (id: string) => ["tasks", id, "history"] as const,
 };
 
 /** Loads every task once and shares it with the space, list, and panel. */
@@ -23,6 +27,24 @@ export function useTasksQuery() {
   return useQuery({
     queryKey: taskKeys.all,
     queryFn: listTasks,
+  });
+}
+
+/** Reads one task directly when it is not in the list cache yet. */
+export function useTaskQuery(id: string | null) {
+  return useQuery({
+    queryKey: taskKeys.detail(id ?? "none"),
+    queryFn: () => getTask(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+/** Reads the first page of a task's status history (ADR 0003 item 10). */
+export function useTaskHistoryQuery(id: string | null) {
+  return useQuery({
+    queryKey: taskKeys.history(id ?? "none"),
+    queryFn: () => getTaskHistory(id as string),
+    enabled: Boolean(id),
   });
 }
 

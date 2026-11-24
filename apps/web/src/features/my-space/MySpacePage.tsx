@@ -57,7 +57,7 @@ export function MySpacePage() {
   const settingsQuery = useSettingsQuery();
   const lifecycle = useLifecycleAction();
   const timeZone = settingsQuery.data?.timezone ?? "UTC";
-  const items = tasksQuery.data?.items;
+  const items = tasksQuery.data;
 
   const [store] = useState(createPositionStore);
   const [loadedPositions, setLoadedPositions] = useState<Record<string, BubblePosition>>(() =>
