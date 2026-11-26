@@ -6,7 +6,7 @@
   display: flex;
   justify-content: flex-end;
   padding: var(--space-3);
-  background-color: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  background-color: color-mix(in srgb, var(--color-bg) 70%, transparent);
   animation: scrim-in var(--duration-panel) var(--ease-smooth) both;
 }
 
@@ -17,7 +17,7 @@
   padding: var(--space-5);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-xl);
-  background-color: var(--glass-bg);
+  background-color: color-mix(in srgb, var(--color-surface) 92%, transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow: var(--shadow-medium), var(--glass-highlight);
