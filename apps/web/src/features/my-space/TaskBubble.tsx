@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 
 import type { Task, TaskStatus } from "../../shared/api/types";
 
@@ -12,6 +12,7 @@ import {
   PRIORITY_LABELS,
   STATUS_LABELS,
   bubbleDiameter,
+  formatEstimate,
 } from "../tasks/taskPresentation";
 
 import styles from "./TaskBubble.module.css";
@@ -63,28 +64,29 @@ export function TaskBubble({
   onCommit,
 }: TaskBubbleProps) {
   const dragRef = useRef<DragState | null>(null);
+  const [dragging, setDragging] = useState(false);
   const diameter = bubbleDiameter(task.estimate_minutes);
   const accent = task.category ? CATEGORY_ACCENTS[task.category] : "var(--color-text-muted)";
   const glow = task.priority ? PRIORITY_GLOW[task.priority] : null;
   const glowColor = task.priority ? PRIORITY_GLOW_COLORS[task.priority] : null;
   const hasEstimate = task.estimate_minutes !== null && task.estimate_minutes > 0;
 
-  const ring =
-    task.is_overdue && task.status === "in_progress"
-      ? `0 0 0 3px var(--color-danger), 0 0 0 7px color-mix(in srgb, ${accent} 45%, transparent)`
-      : task.is_overdue
-        ? "0 0 0 3px var(--color-danger)"
-        : task.status === "in_progress"
-          ? `0 0 0 4px color-mix(in srgb, ${accent} 55%, transparent)`
-          : undefined;
-
   const bubbleStyle = {
     width: diameter,
     height: diameter,
     padding: diameter >= 96 ? 12 : 6,
     fontSize: Math.max(11, Math.min(16, Math.round(diameter / 7))),
-    boxShadow: ring,
     "--accent": accent,
+    "--glow-size": glow ? `${glow.size}px` : "0px",
+    "--glow-color":
+      glow && glowColor
+        ? `color-mix(in srgb, ${glowColor} ${Math.round(glow.alpha * 100)}%, transparent)`
+        : "transparent",
+  } as CSSProperties;
+
+  const auraStyle = {
+    width: diameter,
+    height: diameter,
     "--glow-size": glow ? `${glow.size}px` : "0px",
     "--glow-color":
       glow && glowColor
@@ -98,6 +100,7 @@ export function TaskBubble({
       return;
     }
     dragRef.current = null;
+    setDragging(false);
     if (commit && drag.moved) {
       onCommit(drag.last);
     }
@@ -116,6 +119,7 @@ export function TaskBubble({
       last: position,
       moved: false,
     };
+    setDragging(true);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
@@ -179,14 +183,27 @@ export function TaskBubble({
   ].join(", ");
 
   return (
-    <div className={styles.wrap} style={{ left: position.x, top: position.y }} data-bubble="true">
+    <div
+      className={[styles.wrap, dragging ? styles.wrapDragging : ""].filter(Boolean).join(" ")}
+      style={{ left: position.x, top: position.y }}
+      data-bubble="true"
+    >
+      <span
+        className={[styles.aura, task.is_overdue ? styles.overdueAura : ""]
+          .filter(Boolean)
+          .join(" ")}
+        style={auraStyle}
+        aria-hidden="true"
+      />
       <button
         type="button"
         className={[
           styles.bubble,
           STATUS_CLASS[task.status],
           hasEstimate ? "" : styles.noEstimate,
+          task.is_overdue ? styles.overdue : "",
           selected ? styles.selected : "",
+          dragging ? styles.dragging : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -215,7 +232,14 @@ export function TaskBubble({
         <span className={styles.bubbleTitle} dir="auto">
           {task.title}
         </span>
-        {hasEstimate ? null : <span className={styles.estimateLabel}>no estimate</span>}
+        <span className={styles.insideMeta}>
+          <span className={styles.estimateLabel}>
+            {hasEstimate ? formatEstimate(task.estimate_minutes) : "no estimate"}
+          </span>
+          {task.priority && diameter >= 96 ? (
+            <span className={styles.insidePriority}>{PRIORITY_LABELS[task.priority]}</span>
+          ) : null}
+        </span>
       </button>
       <span className={styles.meta} aria-hidden="true">
         {task.category ? (

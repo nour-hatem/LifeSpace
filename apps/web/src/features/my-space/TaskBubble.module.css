@@ -9,51 +9,67 @@
   z-index: 1;
 }
 
+.aura {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-radius: var(--radius-round);
+  box-shadow: 0 0 var(--glow-size, 0) var(--glow-color, transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .bubble {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  border: 2px solid var(--accent, var(--color-primary));
+  border: 2px solid color-mix(in srgb, var(--accent, var(--color-primary)) 55%, transparent);
   border-radius: var(--radius-round);
-  background-color: var(--color-surface);
-  background-image: radial-gradient(
-    circle at 32% 26%,
-    color-mix(in srgb, var(--accent, var(--color-primary)) 24%, var(--color-surface)),
-    var(--color-surface) 72%
+  background-color: color-mix(
+    in srgb,
+    var(--accent, var(--color-primary)) 22%,
+    var(--color-surface)
   );
+  background-image:
+    radial-gradient(
+      circle at 30% 25%,
+      color-mix(in srgb, var(--color-text) 35%, transparent) 0%,
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 50% 118%,
+      color-mix(in srgb, var(--color-bg) 48%, transparent) 0%,
+      transparent 62%
+    );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--color-primary)) 55%, transparent),
+    inset 0 -10px 20px color-mix(in srgb, var(--color-bg) 35%, transparent);
   color: var(--color-text);
   line-height: 1.2;
   text-align: center;
   cursor: grab;
   touch-action: none;
   user-select: none;
-  overflow: hidden;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.bubble::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: 0 0 var(--glow-size, 0) var(--glow-color, transparent);
-  pointer-events: none;
+  transition: transform var(--duration-fast) var(--ease-spring);
 }
 
 .bubble:hover {
-  transform: scale(1.03);
+  transform: scale(1.06);
 }
 
 .bubble:active {
   cursor: grabbing;
+  transform: scale(0.98);
 }
 
 .inbox {
   border-style: dashed;
-  border-color: var(--color-text-muted);
+  border-color: color-mix(in srgb, var(--color-text-muted) 70%, transparent);
 }
 
 .planned {
@@ -76,16 +92,53 @@
   border-style: dashed;
 }
 
+.inProgress .aura {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--accent, var(--color-primary)) 55%, transparent),
+    0 0 var(--glow-size, 0) var(--glow-color, transparent);
+  animation: breathe 4s ease-in-out infinite;
+}
+
+.aura.overdueAura {
+  box-shadow:
+    0 0 0 3px var(--color-danger),
+    0 0 var(--glow-size, 0) var(--glow-color, transparent);
+  animation: overdue-pulse 3s ease-in-out infinite;
+}
+
 .selected {
-  outline: 3px solid var(--color-focus);
+  transform: translateY(-2px);
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
+}
+
+.selected::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 1px solid color-mix(in srgb, var(--color-focus) 45%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.selected:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.selected:active {
+  transform: translateY(-2px) scale(0.98);
+}
+
+.dragging {
+  transition: none;
+  cursor: grabbing;
 }
 
 .categoryIcon {
   display: inline-flex;
   font-size: 0.9em;
   line-height: 1;
-  color: var(--accent, var(--color-text));
+  color: color-mix(in srgb, var(--accent, var(--color-text)) 88%, var(--color-text));
 }
 
 .bubbleTitle {
@@ -94,12 +147,30 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
+  text-shadow: 0 1px 6px color-mix(in srgb, var(--color-bg) 75%, transparent);
+}
+
+.insideMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--space-1);
+  font-size: 10px;
+  line-height: 1.1;
+  color: var(--color-text-muted);
 }
 
 .estimateLabel {
-  font-size: 10px;
-  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.insidePriority {
+  padding: 0 var(--space-1);
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: var(--radius-round);
+  white-space: nowrap;
 }
 
 /* Visible labels under the bubble: category, priority, status, overdue. */
@@ -111,8 +182,9 @@
   gap: 2px var(--space-1);
   max-width: 12rem;
   padding: 1px var(--space-1);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-round);
-  background-color: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  background-color: color-mix(in srgb, var(--color-bg) 62%, transparent);
   color: var(--color-text-muted);
   font-size: 11px;
   line-height: var(--leading-heading);
@@ -168,12 +240,45 @@
   color: var(--color-danger-text);
 }
 
+@keyframes breathe {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+
+  50% {
+    transform: translateX(-50%) scale(1.02);
+  }
+}
+
+@keyframes overdue-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateX(-50%) scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.03);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bubble {
     transition: none;
   }
 
-  .bubble:hover {
+  .bubble:hover,
+  .bubble:active,
+  .selected,
+  .selected:hover,
+  .selected:active {
     transform: none;
+  }
+
+  .inProgress .aura,
+  .aura.overdueAura {
+    animation: none;
   }
 }

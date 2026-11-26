@@ -3,12 +3,14 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
-import { IconButton } from "../../design-system";
-import type { Task } from "../../shared/api/types";
+import { IconButton, MaximizeIcon, MinusIcon, PlusIcon } from "../../design-system";
+import type { Task, TaskCategory } from "../../shared/api/types";
+import { CATEGORY_ACCENTS } from "../tasks/taskPresentation";
 
 import { LAYOUT_HEIGHT, LAYOUT_WIDTH } from "./layout";
 import type { BubblePosition } from "./positionStore";
@@ -29,6 +31,15 @@ const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2;
 const PAN_STEP = 40;
 const PAN_STEP_LARGE = 120;
+
+/** Cluster centers mirror the layout anchors so grouping is felt, not labeled. */
+const CLUSTER_ANCHORS: Record<TaskCategory, { x: number; y: number }> = {
+  work: { x: 0.24, y: 0.32 },
+  education: { x: 0.74, y: 0.28 },
+  learning: { x: 0.3, y: 0.74 },
+  personal: { x: 0.72, y: 0.74 },
+  projects: { x: 0.5, y: 0.5 },
+};
 
 type PanState = {
   pointerId: number;
@@ -58,6 +69,10 @@ export function BubbleCanvas({
   const panRef = useRef<PanState | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+
+  const categories = [...new Set(tasks.map((task) => task.category))].filter(
+    (category): category is TaskCategory => category !== null,
+  );
 
   const fit = useCallback(() => {
     const viewport = viewportRef.current;
@@ -186,6 +201,25 @@ export function BubbleCanvas({
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
         }}
       >
+        <div className={styles.clusters} aria-hidden="true">
+          {categories.map((category) => {
+            const anchor = CLUSTER_ANCHORS[category];
+            return (
+              <span
+                key={category}
+                className={styles.clusterHalo}
+                style={
+                  {
+                    left: anchor.x * LAYOUT_WIDTH,
+                    top: anchor.y * LAYOUT_HEIGHT,
+                    "--halo-color": CATEGORY_ACCENTS[category],
+                  } as CSSProperties
+                }
+              />
+            );
+          })}
+        </div>
+
         {tasks.map((task) => {
           const position = positions[task.id] ?? { x: LAYOUT_WIDTH / 2, y: LAYOUT_HEIGHT / 2 };
           return (
@@ -205,13 +239,13 @@ export function BubbleCanvas({
 
       <div className={styles.controls} data-canvas-controls role="group" aria-label="Canvas zoom">
         <IconButton label="Zoom out" onClick={() => zoomBy(0.85)}>
-          −
+          <MinusIcon size={20} />
         </IconButton>
         <IconButton label="Zoom in" onClick={() => zoomBy(1.18)}>
-          +
+          <PlusIcon size={20} />
         </IconButton>
         <IconButton label="Fit to view" onClick={fit}>
-          ⤢
+          <MaximizeIcon size={20} />
         </IconButton>
       </div>
     </div>
