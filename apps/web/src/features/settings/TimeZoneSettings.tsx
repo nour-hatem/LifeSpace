@@ -1,6 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { Button, IconButton, Skeleton, Surface } from "../../design-system";
+import {
+  Button,
+  CheckIcon,
+  CloseIcon,
+  IconButton,
+  SearchIcon,
+  Skeleton,
+  Surface,
+} from "../../design-system";
 import { useSettingsQuery, useUpdateSettings } from "../tasks/useTasks";
 
 import styles from "./TimeZoneSettings.module.css";
@@ -92,7 +100,7 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
         <header className={styles.header}>
           <h2 id={titleId}>Settings</h2>
           <IconButton label="Close settings" onClick={onClose}>
-            ×
+            <CloseIcon size={20} />
           </IconButton>
         </header>
 
@@ -115,18 +123,23 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
             <label className={styles.label} htmlFor={searchId}>
               Search time zones
             </label>
-            <input
-              ref={searchRef}
-              id={searchId}
-              className={styles.input}
-              type="search"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="For example Europe/Berlin"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={64}
-            />
+            <div className={styles.searchWrap}>
+              <span className={styles.searchIcon} aria-hidden="true">
+                <SearchIcon size={18} />
+              </span>
+              <input
+                ref={searchRef}
+                id={searchId}
+                className={styles.input}
+                type="search"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="For example Europe/Berlin"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={64}
+              />
+            </div>
 
             <ul className={styles.zoneList} aria-label="Time zones">
               {filteredZones.map((zone) => (
@@ -137,7 +150,12 @@ export function TimeZoneSettings({ onClose }: TimeZoneSettingsProps) {
                     aria-pressed={value === zone}
                     onClick={() => setDraft(zone)}
                   >
-                    {zone}
+                    <span>{zone}</span>
+                    {value === zone ? (
+                      <span className={styles.check} aria-hidden="true">
+                        <CheckIcon size={16} />
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               ))}

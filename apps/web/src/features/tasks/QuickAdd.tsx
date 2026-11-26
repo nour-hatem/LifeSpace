@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "../../shared/api/client";
 import type { Task, TaskCategory, TaskDeadline, TaskPriority } from "../../shared/api/types";
-import { Button, IconButton, Surface } from "../../design-system";
+import { Button, CloseIcon, IconButton, PlusIcon, Surface } from "../../design-system";
 
 import { CATEGORY_LABELS, PRIORITY_LABELS, wallTimeToIso } from "./taskPresentation";
 import { useCreateTask } from "./useTasks";
@@ -14,7 +14,7 @@ type QuickAddProps = {
   timeZone: string;
   onOpenChange: (open: boolean) => void;
   onCreated: (task: Task) => void;
-  onAnnounce: (message: string) => void;
+  onAnnounce: (message: string, tone?: "info" | "error") => void;
 };
 
 type DeadlineKind = "date" | "datetime";
@@ -48,9 +48,10 @@ function parsedEstimate(raw: string): number | null {
 }
 
 /**
- * Floating quick add: a compact form in a floating Surface with the server as
- * the authority for validation (ADR 0003 item 12). The idempotency key is kept
- * for retries of the same draft and regenerated after success or an edit.
+ * Floating quick add: a command-bar style glass form with the server as the
+ * authority for validation (ADR 0003 item 12). N or Control plus K opens it,
+ * Escape closes it, and the idempotency key is kept for retries of the same
+ * draft and regenerated after success or an edit.
  */
 export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }: QuickAddProps) {
   const titleId = useId();
@@ -83,12 +84,34 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
   }, [open]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      const target = event.target as HTMLElement | null;
+      const typing = target
+        ? target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable
+        : false;
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        onOpenChange(true);
+        return;
+      }
+      if (open && event.key === "Escape") {
         onOpenChange(false);
+        return;
+      }
+      if (
+        !open &&
+        !typing &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "n"
+      ) {
+        event.preventDefault();
+        onOpenChange(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -151,7 +174,7 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
           onCreated(task);
         },
         onError: (error) => {
-          onAnnounce(error.message);
+          onAnnounce(error.message, "error");
         },
       },
     );
@@ -164,8 +187,10 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
         onClick={() => onOpenChange(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
+        title="Add a task (N or Ctrl+K)"
       >
-        <span aria-hidden="true">＋</span> Add task
+        <PlusIcon size={18} />
+        Add task
       </Button>
 
       {open ? (
@@ -188,16 +213,18 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                   Add a task
                 </h2>
                 <IconButton label="Close quick add" onClick={() => onOpenChange(false)}>
-                  ×
+                  <CloseIcon size={20} />
                 </IconButton>
               </header>
 
-              <div className={styles.field}>
-                <label htmlFor={titleId}>Title</label>
+              <div className={styles.titleField}>
+                <label htmlFor={titleId} className={styles.fieldLabel}>
+                  Title
+                </label>
                 <input
                   ref={titleRef}
                   id={titleId}
-                  className={styles.input}
+                  className={styles.titleInput}
                   value={title}
                   onChange={(event) => {
                     setTitle(event.target.value);
@@ -223,7 +250,9 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
 
               <div className={styles.grid}>
                 <div className={styles.field}>
-                  <label htmlFor={`${formId}-category`}>Category</label>
+                  <label htmlFor={`${formId}-category`} className={styles.fieldLabel}>
+                    Category
+                  </label>
                   <select
                     id={`${formId}-category`}
                     className={styles.input}
@@ -248,7 +277,9 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor={`${formId}-priority`}>Priority</label>
+                  <label htmlFor={`${formId}-priority`} className={styles.fieldLabel}>
+                    Priority
+                  </label>
                   <select
                     id={`${formId}-priority`}
                     className={styles.input}
@@ -273,7 +304,9 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor={`${formId}-estimate`}>Estimate (minutes)</label>
+                  <label htmlFor={`${formId}-estimate`} className={styles.fieldLabel}>
+                    Estimate (minutes)
+                  </label>
                   <input
                     id={`${formId}-estimate`}
                     className={styles.input}
@@ -297,7 +330,9 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor={`${formId}-deadline-kind`}>Deadline type</label>
+                  <label htmlFor={`${formId}-deadline-kind`} className={styles.fieldLabel}>
+                    Deadline type
+                  </label>
                   <select
                     id={`${formId}-deadline-kind`}
                     className={styles.input}
@@ -312,10 +347,12 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                   </select>
                 </div>
 
-                <div className={styles.field}>
+                <div className={`${styles.field} ${styles.deadlineField}`}>
                   {deadlineKind === "date" ? (
                     <>
-                      <label htmlFor={`${formId}-deadline-date`}>Deadline date</label>
+                      <label htmlFor={`${formId}-deadline-date`} className={styles.fieldLabel}>
+                        Deadline date
+                      </label>
                       <input
                         id={`${formId}-deadline-date`}
                         className={styles.input}
@@ -331,7 +368,7 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                     </>
                   ) : (
                     <>
-                      <label htmlFor={`${formId}-deadline-time`}>
+                      <label htmlFor={`${formId}-deadline-time`} className={styles.fieldLabel}>
                         Deadline date and time ({timeZone})
                       </label>
                       <input
@@ -388,6 +425,9 @@ export function QuickAdd({ open, timeZone, onOpenChange, onCreated, onAnnounce }
                 >
                   Discard
                 </Button>
+                <span className={styles.shortcutHint} aria-hidden="true">
+                  <kbd>N</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> to open
+                </span>
               </div>
             </form>
           </Surface>

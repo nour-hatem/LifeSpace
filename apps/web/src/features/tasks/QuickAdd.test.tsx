@@ -65,6 +65,6 @@ describe("QuickAdd", () => {
     expect(title).toHaveValue("A very long draft title");
     expect(screen.getByLabelText("Estimate (minutes)")).toHaveValue(45);
     expect(title.getAttribute("aria-describedby")).toBe(message.id);
-    await waitFor(() => expect(onAnnounce).toHaveBeenCalledWith("Title must be shorter."));
+    await waitFor(() => expect(onAnnounce).toHaveBeenCalledWith("Title must be shorter.", "error"));
   });
 });

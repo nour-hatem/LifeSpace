@@ -8,7 +8,7 @@ import type {
   TaskPatch,
   TaskPriority,
 } from "../../shared/api/types";
-import { Button, Chip, IconButton, Skeleton } from "../../design-system";
+import { Button, Chip, CloseIcon, IconButton, Skeleton } from "../../design-system";
 
 import {
   ACTION_ANNOUNCEMENTS,
@@ -43,7 +43,7 @@ type TaskPanelProps = {
   initialIntent?: PanelIntent;
   onClose: () => void;
   onReload: () => void;
-  onAnnounce: (message: string) => void;
+  onAnnounce: (message: string, tone?: "info" | "error") => void;
 };
 
 type DeadlineKind = "date" | "datetime";
@@ -66,6 +66,13 @@ const ESTIMATE_LIMIT = 2_147_483_647;
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as TaskCategory[];
 const PRIORITIES = Object.keys(PRIORITY_LABELS) as TaskPriority[];
+
+/** The one most likely next lifecycle action, shown as the primary button. */
+const PRIMARY_ACTIONS: readonly TaskAction[] = ["complete", "reopen", "plan", "start"];
+
+function primaryAction(actions: readonly TaskAction[]): TaskAction | null {
+  return PRIMARY_ACTIONS.find((action) => actions.includes(action)) ?? null;
+}
 
 function draftFrom(task: Task, timeZone: string): Draft {
   return {
@@ -232,7 +239,7 @@ export function TaskPanel({
           setMode("view");
           onAnnounce("Task saved");
         },
-        onError: (error) => onAnnounce(error.message),
+        onError: (error) => onAnnounce(error.message, "error"),
       },
     );
   };
@@ -250,7 +257,7 @@ export function TaskPanel({
       { id: task.id, action, version: task.version },
       {
         onSuccess: () => onAnnounce(ACTION_ANNOUNCEMENTS[action] ?? "Task updated"),
-        onError: (error) => onAnnounce(error.message),
+        onError: (error) => onAnnounce(error.message, "error"),
       },
     );
   };
@@ -266,7 +273,7 @@ export function TaskPanel({
         },
         onError: (error) => {
           if (isStaleVersion(error)) setConfirm("none");
-          onAnnounce(error.message);
+          onAnnounce(error.message, "error");
         },
       },
     );
@@ -283,7 +290,7 @@ export function TaskPanel({
         },
         onError: (error) => {
           if (isStaleVersion(error)) setConfirm("none");
-          onAnnounce(error.message);
+          onAnnounce(error.message, "error");
         },
       },
     );
@@ -294,6 +301,10 @@ export function TaskPanel({
     ? `${formatInstant(task.scheduled.start, timeZone)} – ${formatInstant(task.scheduled.end, timeZone)}`
     : "Not scheduled";
   const actions = legalActions(task.status);
+  const primary = primaryAction(actions);
+  const secondary = actions.filter(
+    (action) => action !== "cancel" && action !== "delete" && action !== primary,
+  );
   const busy = lifecycle.isPending || deleteTask.isPending;
 
   return (
@@ -308,33 +319,31 @@ export function TaskPanel({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <header className={styles.header}>
-          <div className={styles.headingGroup}>
-            <p className={styles.eyebrow}>{STATUS_LABELS[task.status]}</p>
-            <h2 id={titleId} className={styles.title} dir="auto">
-              {task.title}
-            </h2>
+          <div className={styles.headerTop}>
+            <div className={styles.chips}>
+              <Chip tone={STATUS_TONES[task.status]}>{STATUS_LABELS[task.status]}</Chip>
+              {task.priority ? (
+                <Chip tone={PRIORITY_TONES[task.priority]}>{PRIORITY_LABELS[task.priority]}</Chip>
+              ) : null}
+              {task.category ? (
+                <Chip tone="neutral" icon={CATEGORY_ICONS[task.category]}>
+                  {CATEGORY_LABELS[task.category]}
+                </Chip>
+              ) : null}
+              {task.is_overdue ? (
+                <Chip tone="danger" icon="!">
+                  Overdue
+                </Chip>
+              ) : null}
+            </div>
+            <IconButton label="Close task panel" onClick={onClose}>
+              <CloseIcon size={20} />
+            </IconButton>
           </div>
-          <IconButton label="Close task panel" onClick={onClose}>
-            ×
-          </IconButton>
+          <h2 id={titleId} className={styles.title} dir="auto">
+            {task.title}
+          </h2>
         </header>
-
-        <div className={styles.chips}>
-          <Chip tone={STATUS_TONES[task.status]}>{STATUS_LABELS[task.status]}</Chip>
-          {task.priority ? (
-            <Chip tone={PRIORITY_TONES[task.priority]}>{PRIORITY_LABELS[task.priority]}</Chip>
-          ) : null}
-          {task.category ? (
-            <Chip tone="neutral" icon={CATEGORY_ICONS[task.category]}>
-              {CATEGORY_LABELS[task.category]}
-            </Chip>
-          ) : null}
-          {task.is_overdue ? (
-            <Chip tone="danger" icon="!">
-              Overdue
-            </Chip>
-          ) : null}
-        </div>
 
         {stale ? (
           <div className={styles.banner} role="alert">
@@ -355,47 +364,56 @@ export function TaskPanel({
 
         {mode === "view" ? (
           <div className={styles.body}>
-            <dl className={styles.details}>
-              <div>
-                <dt>Deadline</dt>
-                <dd>{deadline ?? "No deadline"}</dd>
-              </div>
-              <div>
-                <dt>Scheduled</dt>
-                <dd>{scheduled}</dd>
-              </div>
-              <div>
-                <dt>Estimate</dt>
-                <dd>{formatEstimate(task.estimate_minutes)}</dd>
-              </div>
-              <div>
-                <dt>Category</dt>
-                <dd>
-                  {task.category ? (
-                    <span className={styles.category}>
-                      <span aria-hidden="true" style={{ color: CATEGORY_ACCENTS[task.category] }}>
-                        {CATEGORY_ICONS[task.category]}
+            <section className={styles.card}>
+              <h3 className={styles.sectionLabel}>Details</h3>
+              <dl className={styles.details}>
+                <div>
+                  <dt>Estimate</dt>
+                  <dd>{formatEstimate(task.estimate_minutes)}</dd>
+                </div>
+                <div>
+                  <dt>Category</dt>
+                  <dd>
+                    {task.category ? (
+                      <span className={styles.category}>
+                        <span aria-hidden="true" style={{ color: CATEGORY_ACCENTS[task.category] }}>
+                          {CATEGORY_ICONS[task.category]}
+                        </span>
+                        {CATEGORY_LABELS[task.category]}
                       </span>
-                      {CATEGORY_LABELS[task.category]}
-                    </span>
-                  ) : (
-                    "None"
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Time zone</dt>
-                <dd>{timeZone}</dd>
-              </div>
-            </dl>
+                    ) : (
+                      "None"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Time zone</dt>
+                  <dd>{timeZone}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className={styles.card}>
+              <h3 className={styles.sectionLabel}>Schedule and deadline</h3>
+              <dl className={styles.details}>
+                <div>
+                  <dt>Deadline</dt>
+                  <dd>{deadline ?? "No deadline"}</dd>
+                </div>
+                <div>
+                  <dt>Scheduled</dt>
+                  <dd>{scheduled}</dd>
+                </div>
+              </dl>
+            </section>
 
             {task.description ? (
-              <div className={styles.description}>
-                <h3>Description</h3>
+              <section className={styles.card}>
+                <h3 className={styles.sectionLabel}>Description</h3>
                 <p className={styles.descriptionText} dir="auto">
                   {task.description}
                 </p>
-              </div>
+              </section>
             ) : null}
 
             {task.cancellation_reason ? (
@@ -411,32 +429,47 @@ export function TaskPanel({
             ) : null}
 
             <div className={styles.actions}>
-              {actions
-                .filter((action) => action !== "cancel" && action !== "delete")
-                .map((action) => (
-                  <Button
-                    key={action}
-                    variant={action === "start" || action === "complete" ? "primary" : "secondary"}
-                    disabled={busy}
-                    onClick={() => runAction(action)}
-                  >
-                    {ACTION_LABELS[action]}
-                  </Button>
-                ))}
+              {primary ? (
+                <Button disabled={busy} onClick={() => runAction(primary)}>
+                  {ACTION_LABELS[primary]}
+                </Button>
+              ) : null}
+              {secondary.map((action) => (
+                <Button
+                  key={action}
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => runAction(action)}
+                >
+                  {ACTION_LABELS[action]}
+                </Button>
+              ))}
               {actions.includes("cancel") ? (
-                <Button variant="ghost" disabled={busy} onClick={() => setConfirm("cancel")}>
+                <Button
+                  variant="ghost"
+                  className={styles.quietDanger}
+                  disabled={busy}
+                  onClick={() => setConfirm("cancel")}
+                >
                   {ACTION_LABELS.cancel}
                 </Button>
               ) : null}
               {actions.includes("delete") ? (
-                <Button variant="danger" disabled={busy} onClick={() => setConfirm("delete")}>
+                <Button
+                  variant="ghost"
+                  className={styles.quietDanger}
+                  disabled={busy}
+                  onClick={() => setConfirm("delete")}
+                >
                   {ACTION_LABELS.delete}
                 </Button>
               ) : null}
             </div>
 
-            <section className={styles.history} aria-labelledby={historyId}>
-              <h3 id={historyId}>History</h3>
+            <section className={styles.card} aria-labelledby={historyId}>
+              <h3 id={historyId} className={styles.sectionLabel}>
+                History
+              </h3>
               {history.isPending ? (
                 <Skeleton height={20} />
               ) : history.error ? (
@@ -447,20 +480,23 @@ export function TaskPanel({
                   </Button>
                 </div>
               ) : history.data && history.data.items.length > 0 ? (
-                <ol className={styles.historyList}>
+                <ol className={styles.timeline}>
                   {history.data.items.map((event) => (
-                    <li key={event.id} className={styles.historyItem}>
-                      <span className={styles.historyChange}>
-                        {STATUS_LABELS[event.from_status]} → {STATUS_LABELS[event.to_status]}
-                      </span>
-                      <time dateTime={event.occurred_at}>
-                        {formatInstant(event.occurred_at, timeZone)}
-                      </time>
-                      {event.reason ? (
-                        <span className={styles.historyReason} dir="auto">
-                          {event.reason}
+                    <li key={event.id} className={styles.timelineItem}>
+                      <span className={styles.timelineDot} aria-hidden="true" />
+                      <div className={styles.timelineContent}>
+                        <span className={styles.historyChange}>
+                          {STATUS_LABELS[event.from_status]} → {STATUS_LABELS[event.to_status]}
                         </span>
-                      ) : null}
+                        <time dateTime={event.occurred_at}>
+                          {formatInstant(event.occurred_at, timeZone)}
+                        </time>
+                        {event.reason ? (
+                          <span className={styles.historyReason} dir="auto">
+                            {event.reason}
+                          </span>
+                        ) : null}
+                      </div>
                     </li>
                   ))}
                 </ol>
