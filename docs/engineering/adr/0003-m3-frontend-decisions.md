@@ -36,3 +36,19 @@ Out of scope: any backend or OpenAPI change, Time Flow and the AI Companion beyo
 - Native elements (dialog, details, button, select) are used instead of Radix.
 - The context menu, Playwright, axe checks, and the performance audit move after the first owner review of the prototype.
 - Work is done on branch m3/prototype, which continues from main after the owner merged the design system on GitHub.
+
+## Visual overhaul addendum
+
+The owner approved a visual-only overhaul on branch m3/visual-overhaul. Behavior, data flow, API calls, URLs, keyboard operation, and ARIA names are unchanged. The palette, contrast rules, bubble sizes, and status semantics above still apply.
+
+New tokens, defined in both `src/design-system/tokens.css` and `src/design-system/tokens.ts`:
+
+- Glass: `--glass-bg` (surface at 72 percent), `--glass-border` (white at 8 percent), `--glass-highlight` (inset top highlight), `--glass-blur` (16 px), and `--glass-saturate` (140 percent).
+- Radii: `--radius-lg` (20 px) and `--radius-xl` (28 px).
+- Shadows: `--shadow-soft`, `--shadow-medium`, and `--shadow-glow`.
+- Easings: `--ease-spring` (0.34, 1.56, 0.64, 1) and `--ease-smooth` (0.22, 1, 0.36, 1).
+- Accent: `--gradient-accent` (primary to violet at 135 degrees).
+
+The page background adds three slow aurora gradients, a vignette, and a 3.5 percent noise grain. Backdrop blur is limited to the dock, the task panel, quick add, settings, and toasts; bubbles never use it. Decorative motion animates only transform and opacity, and is removed under `prefers-reduced-motion`; glass becomes opaque under `prefers-reduced-transparency`.
+
+No packages were installed for this overhaul (`DEPENDENCIES_APPROVED = no`), so the system font stack with Noto Sans Arabic remains and the icons are inline SVG on a 24 px grid with a 1.75 px stroke.
