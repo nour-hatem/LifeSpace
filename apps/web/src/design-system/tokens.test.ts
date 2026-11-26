@@ -8,12 +8,16 @@ import {
   categoryAccents,
   chipText,
   colors,
+  easings,
   floatingSurface,
   fontSizes,
   fontWeights,
+  glass,
+  gradientAccent,
   lineHeights,
   motion,
   radii,
+  shadows,
   spacing,
   zIndex,
 } from "./tokens";
@@ -70,6 +74,8 @@ function buildExpectedTokens(): Record<string, string> {
   }
   expected["radius-control"] = `${radii.control}px`;
   expected["radius-panel"] = `${radii.panel}px`;
+  expected["radius-lg"] = `${radii.lg}px`;
+  expected["radius-xl"] = `${radii.xl}px`;
   expected["radius-round"] = `${radii.round}px`;
   expected["font-sans"] = FONT_SANS;
   for (const [index, value] of fontSizes.entries()) {
@@ -87,6 +93,16 @@ function buildExpectedTokens(): Record<string, string> {
   expected["shadow-floating"] = normalize(floatingSurface.shadow);
   expected["blur-surface"] = `${floatingSurface.blur}px`;
 
+  expected["glass-bg"] = normalize(glass.background);
+  expected["glass-border"] = normalize(glass.border);
+  expected["glass-highlight"] = normalize(glass.highlight);
+  expected["glass-blur"] = `${glass.blur}px`;
+  expected["glass-saturate"] = `${glass.saturate}%`;
+  expected["shadow-soft"] = normalize(shadows.soft);
+  expected["shadow-medium"] = normalize(shadows.medium);
+  expected["shadow-glow"] = normalize(shadows.glow);
+  expected["gradient-accent"] = normalize(gradientAccent);
+
   const surface = hexToRgb(colors.surface);
   expected["surface-floating"] =
     `rgba(${surface.r}, ${surface.g}, ${surface.b}, ${floatingSurface.opacity})`;
@@ -95,6 +111,8 @@ function buildExpectedTokens(): Record<string, string> {
   expected["duration-panel"] = `${motion.panel}ms`;
   expected["duration-settle"] = `${motion.settle}ms`;
   expected["ease-out"] = motion.easeOut;
+  expected["ease-spring"] = easings.spring;
+  expected["ease-smooth"] = easings.smooth;
 
   expected["z-base"] = String(zIndex.base);
   expected["z-dock"] = String(zIndex.dock);

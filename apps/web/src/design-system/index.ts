@@ -24,4 +24,20 @@ export type { VisuallyHiddenProps } from "./visually-hidden/VisuallyHidden";
 export { Skeleton } from "./skeleton/Skeleton";
 export type { SkeletonProps } from "./skeleton/Skeleton";
 
+export {
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  CloseIcon,
+  MaximizeIcon,
+  MinusIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  SpaceIcon,
+  SparkleIcon,
+  TimeFlowIcon,
+} from "./icons/Icons";
+export type { IconProps } from "./icons/Icons";
+
 export { DesignPreview } from "./DesignPreview";

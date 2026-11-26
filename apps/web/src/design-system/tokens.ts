@@ -54,10 +54,12 @@ export const categoryAccents = {
 /** 4 px spacing grid in order (ADR 0003 item 5). */
 export const spacing = [4, 8, 12, 16, 24, 32, 48, 64] as const;
 
-/** Corner radii in pixels (ADR 0003 item 5). */
+/** Corner radii in pixels (ADR 0003 item 5, plus the M3 visual overhaul). */
 export const radii = {
   control: 6,
   panel: 12,
+  lg: 20,
+  xl: 28,
   round: 9999,
 } as const;
 
@@ -102,6 +104,35 @@ export const floatingSurface = {
   blur: 12,
   shadow: "0 8px 24px rgba(0,0,0,0.35)",
 } as const;
+
+/**
+ * Glass treatment added by the M3 visual overhaul: the surface at 72 percent
+ * over a 16 px blur with a 140 percent saturation boost, a hairline border,
+ * and an inset top highlight.
+ */
+export const glass = {
+  background: "rgba(17, 26, 46, 0.72)",
+  border: "rgba(255, 255, 255, 0.08)",
+  highlight: "inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+  blur: 16,
+  saturate: 140,
+} as const;
+
+/** Layered shadows for calm depth (M3 visual overhaul). */
+export const shadows = {
+  soft: "0 4px 16px rgba(0, 0, 0, 0.28)",
+  medium: "0 16px 48px rgba(0, 0, 0, 0.42)",
+  glow: "0 0 32px rgba(59, 130, 246, 0.28)",
+} as const;
+
+/** Spring-like and smooth easings (M3 visual overhaul). */
+export const easings = {
+  spring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+  smooth: "cubic-bezier(0.22, 1, 0.36, 1)",
+} as const;
+
+/** Primary to violet accent gradient, 135 degrees (M3 visual overhaul). */
+export const gradientAccent = "linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)";
 
 /** Stacking order (ADR 0003 items 6 and 11). */
 export const zIndex = {

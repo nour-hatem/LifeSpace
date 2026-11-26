@@ -1,7 +1,7 @@
 /*
- * Global styles: reset, page background, focus ring, and reduced motion
- * (ADR 0003 items 6, 7, and 14). Imported once from src/main.tsx after
- * tokens.css.
+ * Global styles: reset, aurora page background, focus ring, scrollbars,
+ * typography details, and reduced motion (ADR 0003 items 6, 7, and 14, plus
+ * the M3 visual overhaul).
  */
 
 *,
@@ -17,27 +17,79 @@
 html {
   color-scheme: dark;
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
+  position: relative;
   min-height: 100vh;
   font-family: var(--font-sans);
   font-size: var(--text-md);
   line-height: var(--leading-body);
   color: var(--color-text);
   background-color: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Three large aurora layers drift slowly behind the whole application. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -25%;
+  z-index: 0;
+  pointer-events: none;
   background-image:
     radial-gradient(
-      circle at 12% 8%,
-      color-mix(in srgb, var(--color-primary) 18%, transparent) 0%,
-      transparent 45%
+      circle at 18% 14%,
+      color-mix(in srgb, var(--color-primary) 20%, transparent) 0%,
+      transparent 42%
     ),
     radial-gradient(
-      circle at 88% 92%,
-      color-mix(in srgb, var(--color-secondary) 14%, transparent) 0%,
-      transparent 50%
+      circle at 84% 76%,
+      color-mix(in srgb, var(--color-secondary) 16%, transparent) 0%,
+      transparent 46%
+    ),
+    radial-gradient(
+      circle at 76% 16%,
+      color-mix(in srgb, var(--color-cyan) 8%, transparent) 0%,
+      transparent 40%
     );
-  background-attachment: fixed;
+  filter: blur(48px);
+  animation: aurora-drift 60s ease-in-out infinite alternate;
+}
+
+/* Faint vignette and a 3.5 percent noise grain. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+    radial-gradient(
+      ellipse at 50% 45%,
+      transparent 48%,
+      color-mix(in srgb, var(--color-bg) 62%, transparent) 100%
+    );
+  background-size:
+    160px 160px,
+    100% 100%;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes aurora-drift {
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+
+  to {
+    transform: translate3d(2%, 1.5%, 0) scale(1.06);
+  }
 }
 
 h1,
@@ -48,6 +100,7 @@ h5,
 h6 {
   line-height: var(--leading-heading);
   font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
 }
 
 h1 {
@@ -60,6 +113,11 @@ h2 {
 
 h3 {
   font-size: var(--text-xl);
+}
+
+time,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 img,
@@ -78,6 +136,32 @@ textarea {
 
 a {
   color: var(--color-primary);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  color: var(--color-text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-text-muted) 45%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--radius-round);
+  background-color: color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  background-clip: padding-box;
 }
 
 :focus-visible {
@@ -101,6 +185,10 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -108,5 +196,9 @@ main {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  body::before {
+    animation: none;
   }
 }

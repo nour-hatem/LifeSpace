@@ -41,9 +41,11 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  /* Radii (ADR 0003 item 5). */
+  /* Radii (ADR 0003 item 5, plus the M3 visual overhaul). */
   --radius-control: 6px;
   --radius-panel: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
   --radius-round: 9999px;
 
   /* Typography (ADR 0003 item 4). */
@@ -67,11 +69,24 @@
   --blur-surface: 12px;
   --surface-floating: rgba(17, 26, 46, 0.8);
 
-  /* Motion (ADR 0003 item 7). */
+  /* Glass surfaces, layered shadows, and the accent gradient (M3 visual overhaul). */
+  --glass-bg: rgba(17, 26, 46, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-blur: 16px;
+  --glass-saturate: 140%;
+  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --shadow-medium: 0 16px 48px rgba(0, 0, 0, 0.42);
+  --shadow-glow: 0 0 32px rgba(59, 130, 246, 0.28);
+  --gradient-accent: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+
+  /* Motion (ADR 0003 item 7, plus the spring-like easings). */
   --duration-fast: 150ms;
   --duration-panel: 250ms;
   --duration-settle: 400ms;
   --ease-out: ease-out;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Stacking order. */
   --z-base: 0;
