@@ -1,0 +1,86 @@
+/* Toast styles use only design tokens (M3 visual overhaul). */
+.stack {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(64px + var(--space-4) + var(--space-4));
+  z-index: var(--z-toast);
+  display: grid;
+  gap: var(--space-2);
+  width: min(22rem, calc(100vw - var(--space-5)));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--shadow-medium), var(--glass-highlight);
+  pointer-events: auto;
+  animation: toast-in var(--duration-panel) var(--ease-smooth) both;
+}
+
+.error {
+  border-left-color: var(--color-danger);
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  padding-top: var(--space-1);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dismiss {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .toast {
+    background-color: var(--color-surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .toast {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .stack {
+    right: var(--space-3);
+    bottom: calc(64px + var(--space-3));
+    width: calc(100vw - var(--space-5));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

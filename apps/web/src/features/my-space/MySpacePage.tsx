@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, Skeleton, VisuallyHidden } from "../../design-system";
 import type { Task, TaskStatus } from "../../shared/api/types";
+import { ToastStack, type ToastItem, type ToastTone } from "../feedback/ToastStack";
 import { QuickAdd } from "../tasks/QuickAdd";
 import { TaskList } from "../tasks/TaskList";
 import { TaskPanel, type PanelIntent } from "../tasks/TaskPanel";
@@ -59,6 +60,8 @@ export function MySpacePage() {
   const [layoutSeed, setLayoutSeed] = useState(DEFAULT_LAYOUT_SEED);
   const [persistenceLost, setPersistenceLost] = useState(() => !store.persistent);
   const [announcement, setAnnouncement] = useState("");
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastIdRef = useRef(0);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [viewChoice, setViewChoice] = useState<"space" | "list" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => readTaskParam());
@@ -69,8 +72,15 @@ export function MySpacePage() {
   // The list is the default below 640 px, but the toggle stays available (ADR 0003 item 13).
   const effectiveView: "space" | "list" = viewChoice ?? (isNarrow ? "list" : "space");
 
-  const announce = useCallback((message: string) => {
+  const announce = useCallback((message: string, tone: ToastTone = "info") => {
     setAnnouncement(message);
+    const id = toastIdRef.current + 1;
+    toastIdRef.current = id;
+    setToasts((previous) => [...previous.slice(-2), { id, message, tone }]);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((previous) => previous.filter((toast) => toast.id !== id));
   }, []);
 
   // Prune saved entries for deleted tasks once the list arrives (ADR 0003 item 1).
@@ -178,27 +188,41 @@ export function MySpacePage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
+        <div className={styles.topRow}>
+          <span className={styles.wordmark} aria-hidden="true">
+            LifeSpace
+          </span>
+          <div className={styles.headerTools}>
+            <div className={styles.viewToggle} role="group" aria-label="View">
+              <Button
+                className={styles.segment}
+                variant={effectiveView === "space" ? "secondary" : "ghost"}
+                aria-pressed={effectiveView === "space"}
+                onClick={() => setViewChoice("space")}
+              >
+                Space
+              </Button>
+              <Button
+                className={styles.segment}
+                variant={effectiveView === "list" ? "secondary" : "ghost"}
+                aria-pressed={effectiveView === "list"}
+                onClick={() => setViewChoice("list")}
+              >
+                List
+              </Button>
+            </div>
+            {effectiveView === "space" ? (
+              <Button variant="secondary" className={styles.headerAction} onClick={autoOrganize}>
+                Auto organize
+              </Button>
+            ) : null}
+          </div>
+        </div>
         <div className={styles.titleGroup}>
           <h1>My Space</h1>
           <p className={styles.subtitle}>
             {activeTasks.length} active · {overdueCount} overdue · {completedCount} completed
           </p>
-        </div>
-        <div className={styles.viewToggle} role="group" aria-label="View">
-          <Button
-            variant={effectiveView === "space" ? "secondary" : "ghost"}
-            aria-pressed={effectiveView === "space"}
-            onClick={() => setViewChoice("space")}
-          >
-            Space
-          </Button>
-          <Button
-            variant={effectiveView === "list" ? "secondary" : "ghost"}
-            aria-pressed={effectiveView === "list"}
-            onClick={() => setViewChoice("list")}
-          >
-            List
-          </Button>
         </div>
       </header>
 
@@ -214,12 +238,12 @@ export function MySpacePage() {
       />
 
       <section className={styles.workspace} aria-label="Tasks">
-        <div className={styles.toolbar}>
-          {effectiveView === "space" ? (
-            <Button variant="secondary" onClick={autoOrganize}>
-              Auto organize
-            </Button>
-          ) : (
+        <div
+          className={[styles.toolbar, effectiveView === "list" ? styles.toolbarSticky : ""]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          {effectiveView === "list" ? (
             <label className={styles.filter}>
               Status
               <select
@@ -233,6 +257,8 @@ export function MySpacePage() {
                 ))}
               </select>
             </label>
+          ) : (
+            <span className={styles.viewLabel}>Spatial view</span>
           )}
           <p className={styles.hint}>
             {effectiveView === "space"
@@ -250,24 +276,48 @@ export function MySpacePage() {
         {queryError && !items ? (
           <div className={styles.errorBanner} role="alert">
             <p>{queryError.message}</p>
-            <Button onClick={() => void tasksQuery.refetch()}>Retry</Button>
+            <Button variant="secondary" onClick={() => void tasksQuery.refetch()}>
+              Retry
+            </Button>
           </div>
         ) : null}
 
         {tasksQuery.isPending ? (
           <div className={styles.loading} role="status" aria-label="Loading tasks">
-            <Skeleton height={effectiveView === "list" ? 56 : 72} />
-            <Skeleton height={effectiveView === "list" ? 56 : 72} />
-            <Skeleton height={effectiveView === "list" ? 56 : 72} />
-            <Skeleton height={effectiveView === "list" ? 56 : 72} />
+            {effectiveView === "list" ? (
+              <div className={styles.rowSkeletons} aria-hidden="true">
+                <Skeleton height={72} />
+                <Skeleton height={72} />
+                <Skeleton height={72} />
+                <Skeleton height={72} />
+              </div>
+            ) : (
+              <div className={styles.orbSkeletons} aria-hidden="true">
+                <Skeleton className={styles.orbSkeleton} width={72} height={72} />
+                <Skeleton className={styles.orbSkeleton} width={120} height={120} />
+                <Skeleton className={styles.orbSkeleton} width={92} height={92} />
+                <Skeleton className={styles.orbSkeleton} width={160} height={160} />
+                <Skeleton className={styles.orbSkeleton} width={64} height={64} />
+              </div>
+            )}
             <VisuallyHidden>Loading tasks</VisuallyHidden>
           </div>
         ) : items?.length === 0 ? (
           <div className={styles.empty}>
+            <div className={styles.emptyOrbs} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
             <h2>Your space is clear</h2>
             <p>Add a task to see it float here.</p>
             <p>For example: write the project report by Thursday</p>
-            <Button onClick={() => setQuickAddOpen(true)}>Add a task</Button>
+            <Button size="lg" onClick={() => setQuickAddOpen(true)}>
+              Add a task
+              <kbd className={styles.shortcut} aria-hidden="true">
+                N
+              </kbd>
+            </Button>
           </div>
         ) : effectiveView === "list" ? (
           <TaskList
@@ -278,10 +328,20 @@ export function MySpacePage() {
           />
         ) : activeTasks.length === 0 ? (
           <div className={styles.empty}>
+            <div className={styles.emptyOrbs} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
             <h2>Your space is clear</h2>
             <p>Add a task to see it float here.</p>
             <p>For example: write the project report by Thursday</p>
-            <Button onClick={() => setQuickAddOpen(true)}>Add a task</Button>
+            <Button size="lg" onClick={() => setQuickAddOpen(true)}>
+              Add a task
+              <kbd className={styles.shortcut} aria-hidden="true">
+                N
+              </kbd>
+            </Button>
           </div>
         ) : (
           <BubbleCanvas
@@ -307,6 +367,8 @@ export function MySpacePage() {
           onAnnounce={announce}
         />
       ) : null}
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       <VisuallyHidden role="status" aria-live="polite">
         {announcement}

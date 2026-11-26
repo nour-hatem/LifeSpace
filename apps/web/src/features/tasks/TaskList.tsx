@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import { Button, Chip } from "../../design-system";
 import type { Task } from "../../shared/api/types";
 
@@ -43,7 +45,18 @@ export function TaskList({ tasks, timeZone, onOpen, onAdd }: TaskListProps) {
         const deadline = formatDeadline(task.deadline, timeZone);
         return (
           <li key={task.id}>
-            <button type="button" className={styles.row} onClick={() => onOpen(task)}>
+            <button
+              type="button"
+              className={styles.row}
+              onClick={() => onOpen(task)}
+              style={
+                {
+                  "--row-accent": task.category
+                    ? CATEGORY_ACCENTS[task.category]
+                    : "var(--color-text-muted)",
+                } as CSSProperties
+              }
+            >
               <span className={styles.main}>
                 <span className={styles.title} dir="auto">
                   {task.title}

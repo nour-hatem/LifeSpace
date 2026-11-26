@@ -8,26 +8,44 @@
 }
 
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   width: 100%;
   min-height: 44px;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-text-muted);
-  border-radius: var(--radius-control);
-  background-color: var(--color-surface);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  box-shadow: var(--shadow-soft);
   color: var(--color-text);
   text-align: start;
   cursor: pointer;
+  overflow: hidden;
   transition:
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    transform var(--duration-fast) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.row::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-round);
+  background-color: var(--row-accent, var(--color-primary));
 }
 
 .row:hover {
-  border-color: var(--color-primary);
+  transform: translateY(-2px);
+}
+
+.row:active {
+  transform: translateY(0) scale(0.995);
 }
 
 .main {
@@ -37,7 +55,7 @@
 }
 
 .title {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -68,6 +86,7 @@
   color: var(--color-text-muted);
   text-align: end;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .empty {
@@ -75,8 +94,9 @@
   gap: var(--space-2);
   justify-items: center;
   padding: var(--space-5);
-  border: 1px dashed var(--color-text-muted);
-  border-radius: var(--radius-panel);
+  border: 1px dashed color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  border-radius: var(--radius-xl);
+  background-color: color-mix(in srgb, var(--color-surface) 55%, transparent);
   color: var(--color-text-muted);
   text-align: center;
 }
@@ -85,9 +105,14 @@
   .row {
     transition: none;
   }
+
+  .row:hover,
+  .row:active {
+    transform: none;
+  }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .row {
     flex-direction: column;
     align-items: flex-start;
