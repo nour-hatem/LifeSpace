@@ -74,7 +74,7 @@
 @media (max-width: 639px) {
   .stack {
     right: var(--space-3);
-    bottom: calc(64px + var(--space-3));
+    bottom: calc(64px + var(--space-7) + var(--space-5));
     width: calc(100vw - var(--space-5));
   }
 }
