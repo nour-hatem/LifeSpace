@@ -23,7 +23,7 @@ import {
 } from "./tokens";
 
 const FONT_SANS =
-  'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", sans-serif';
+  '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", sans-serif';
 
 // Vitest 5 replaces CSS imports (including the ?raw suffix) with an empty
 // string while CSS processing is disabled, so the file is read directly. The
