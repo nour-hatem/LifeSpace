@@ -52,3 +52,14 @@ New tokens, defined in both `src/design-system/tokens.css` and `src/design-syste
 The page background adds three slow aurora gradients, a vignette, and a 3.5 percent noise grain. Backdrop blur is limited to the dock, the task panel, quick add, settings, and toasts; bubbles never use it. Decorative motion animates only transform and opacity, and is removed under `prefers-reduced-motion`; glass becomes opaque under `prefers-reduced-transparency`.
 
 No packages were installed for this overhaul (`DEPENDENCIES_APPROVED = no`), so the system font stack with Noto Sans Arabic remains and the icons are inline SVG on a 24 px grid with a 1.75 px stroke.
+
+## Icon and typography addendum
+
+The owner approved exactly two frontend packages to replace the hand-written inline SVG icons and the system-only font stack. No color, spacing, radius, or motion token changed.
+
+- **lucide-react 1.73.0** (published 2026-11-14), pinned exactly. Its peer range `^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0` accepts React 19.3.1. It provides one consistent, recognizable icon set on the same 24 px grid and 1.75 px stroke; category, overdue, and dock icons each map to a distinct lucide glyph.
+- **@fontsource-variable/inter 5.3.0** (published 2026-07-19), pinned exactly and with no peer dependencies. It self-hosts the Inter variable font, so the app makes no network font request to a third party and works offline.
+
+Both packages are imported by name only (`import { Plus } from "lucide-react"` and `import "@fontsource-variable/inter"`), never as a namespace, so the bundler tree-shakes unused icons. The font token is now `"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", sans-serif`. Arabic text still falls back to the system Noto Sans Arabic; no Arabic web font is bundled in this task.
+
+Measured production build delta: JS 334.45 to 338.91 kB (gzip 102.76 to 104.72 kB, +1.96 kB), CSS 44.82 to 46.79 kB (gzip 8.35 to 8.95 kB, +0.60 kB). The font adds six woff2 unicode-range subsets totalling 208.23 kB, fetched by the browser only for the scripts a page actually uses.
